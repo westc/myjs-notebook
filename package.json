@@ -1,6 +1,6 @@
 {
   "name": "myjs-notebook",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Embed a JavaScript notebook on any web page: text and code cells that run one at a time, with their results below.",
   "type": "module",
   "unpkg": "dist/myjs-notebook.min.js",

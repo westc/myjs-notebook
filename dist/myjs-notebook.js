@@ -1,4 +1,4 @@
-/*! myjs-notebook v1.0.0 | (c) 2026-present Chris West | MIT License | https://github.com/westc/myjs-notebook */
+/*! myjs-notebook v1.1.0 | (c) 2026-present Chris West | MIT License | https://github.com/westc/myjs-notebook */
 /* This is the version to read. Pages should use myjs-notebook.min.js, which
    does the same and is much smaller. */
 (function () {
@@ -7846,7 +7846,7 @@ class MyJSNotebook {
    *
    * @type {string}
    */
-  static version = "1.0.0"; // from package.json, by build.mjs
+  static version = "1.1.0"; // from package.json, by build.mjs
 }
 
 window.MyJSNotebook ??= MyJSNotebook;
