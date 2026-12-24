@@ -1,0 +1,112 @@
+  <div v-if="view === 'loading'" class="nb-wait"><p>Loading the notebook…</p></div>
+  <div v-else-if="view === 'failed'" class="nb-wait"><p class="nb-failure" role="alert">{{ failure }}</p><p v-if="homeUrl"><a :href="homeUrl">All notebooks</a></p></div>
+
+  <div v-else class="nb-page">
+    <div class="nb-bar">
+      <a v-if="homeUrl" class="nb-tool" :href="homeUrl" title="All notebooks" aria-label="All notebooks"><nb-icon name="back"></nb-icon></a>
+      <input v-model="title" class="nb-title" type="text" :maxlength="titleMax" placeholder="Untitled notebook" aria-label="Title" spellcheck="false" autocomplete="off" @keydown.enter="$event.target.blur()">
+      <span :class="['nb-status', saveError ? 'is-failed' : '']" role="status">{{ saveText }}</span>
+      <div class="nb-actions">
+        <button v-if="isRunning" type="button" class="btn btn-small" @click="runtime.stop()"><nb-icon name="stop"></nb-icon> <span>Stop</span></button>
+        <button v-else type="button" :class="['btn btn-small', canSave && isChanged ? 'btn-ghost' : '']" :disabled="!codeCount" @click="runAll"><nb-icon name="runAll"></nb-icon> <span>Run all</span></button>
+        <button v-if="canSave" type="button" :class="['btn btn-small nb-save', isChanged ? '' : 'btn-ghost']" :disabled="isSaving" :title="'Save (' + mod + ' + S)'" @click="save"><nb-icon v-if="storage.icon" :name="storage.icon"></nb-icon> <span>{{ storage.label || 'Save' }}</span></button>
+        <button v-for="action in actions" :key="action.label" type="button" class="btn btn-small btn-ghost" :title="action.label" @click="act(action)"><nb-icon v-if="action.icon" :name="action.icon"></nb-icon> <span :class="action.icon ? 'nb-wide' : ''">{{ action.label }}</span></button>
+        <button type="button" class="nb-tool" aria-label="More" title="More" aria-haspopup="menu" :aria-expanded="menu?.name === 'notebook'" @click="toggleMenu"><nb-icon name="more"></nb-icon></button>
+      </div>
+    </div>
+
+    <div class="nb-body">
+      <p v-if="note" class="nb-note">{{ note.text }} <a v-if="note.href" :href="note.href" target="_blank" rel="noopener">{{ note.link }}</a></p>
+      <p v-if="hasDraft && isChanged && source" class="nb-note">You changed this notebook, and the changes are only in this browser. <template v-if="isDraftOld">It has also been changed somewhere else since. </template><button type="button" class="nb-link" @click="discardDraft">Discard my changes</button></p>
+      <p v-if="saveError" class="nb-note is-failed" role="alert">{{ saveError }}</p>
+
+      <div ref="host" class="nb-host">
+        <div v-for="(cell, index) in cells" :id="'cell-' + cell.id" :key="cell.id" tabindex="-1" role="group" :aria-label="(cell.type === 'code' ? 'Code' : 'Text') + ' cell ' + (index + 1)"
+          :class="['nb-cell', 'is-' + cell.type, selected === cell.id ? 'is-selected' : '', selected === cell.id && isEditing ? 'is-editing' : '', cell.state ? 'is-' + cell.state : '']" @pointerdown="selected = cell.id">
+          <div class="nb-side">
+            <template v-if="cell.type === 'code'">
+              <button v-if="cell.state === 'running'" type="button" class="nb-run is-stop" title="Stop" aria-label="Stop" @click="runtime.stop()"><nb-icon name="stop"></nb-icon></button>
+              <button v-else type="button" class="nb-run" :disabled="cell.state === 'waiting'" :title="'Run (' + mod + ' + Enter)'" aria-label="Run this cell" @click="run(cell)"><nb-icon name="run"></nb-icon></button>
+              <span class="nb-exec" :title="cell.exec ? 'The order it ran in' : null">{{ cell.state ? '[*]' : cell.exec ? '[' + cell.exec + ']' : '[ ]' }}</span>
+            </template>
+          </div>
+
+          <div class="nb-main">
+            <div v-if="cell.type === 'code' || cell.isWriting" class="nb-box">
+              <nb-editor ref="editors" :data-cell="cell.id" :model-value="cell.source" :language="cell.type === 'code' ? 'javascript' : 'markdown'" :label="cell.type === 'code' ? 'JavaScript' : 'Markdown'"
+                :placeholder="cell.type === 'code' ? (cells.length === 1 ? 'Type JavaScript, then press Shift + Enter' : '') : 'Type text in Markdown, then press Shift + Enter'"
+                @update:model-value="setSource(cell, $event)" @command="onEditorCommand(cell, $event)" @focus="onEditorFocus(cell)" @blur="onEditorBlur(cell)"></nb-editor>
+            </div>
+            <div v-else class="nb-text" title="Double-click to change it" @dblclick="edit(cell)">
+              <nb-markdown v-if="cell.source.trim()" :source="cell.source"></nb-markdown>
+              <p v-else class="nb-dim">Empty text. Double-click to write.</p>
+            </div>
+            <div v-if="cell.type === 'code'" class="nb-results" :style="cell.keepHeight ? { minHeight: cell.keepHeight + 'px' } : null">
+              <p v-if="isStale(cell) || time(cell)" class="nb-ran"><span v-if="time(cell)">{{ time(cell) }}</span><span v-if="isStale(cell)">Changed since it ran</span></p>
+              <nb-outputs v-if="cell.items.length || cell.more" :cell="cell"></nb-outputs>
+              <div v-else data-output-area></div>
+            </div>
+          </div>
+
+          <div class="nb-tools" role="toolbar" aria-label="Cell">
+            <button v-if="cell.type === 'text'" type="button" class="nb-tool" :title="cell.isWriting ? 'Done (Shift + Enter)' : 'Change the text (Enter)'" :aria-label="cell.isWriting ? 'Done' : 'Change the text'" @click="cell.isWriting ? run(cell) : edit(cell)"><nb-icon :name="cell.isWriting ? 'check' : 'edit'"></nb-icon></button>
+            <button type="button" class="nb-tool" :title="cell.type === 'code' ? 'Turn into text (M)' : 'Turn into code (Y)'" :aria-label="cell.type === 'code' ? 'Turn into text' : 'Turn into code'" @click="setType(cell, cell.type === 'code' ? 'text' : 'code')"><nb-icon :name="cell.type === 'code' ? 'text' : 'code'"></nb-icon></button>
+            <button type="button" class="nb-tool" title="Move up" aria-label="Move up" :disabled="index === 0" @click="move(cell, -1)"><nb-icon name="up"></nb-icon></button>
+            <button type="button" class="nb-tool" title="Move down" aria-label="Move down" :disabled="index === cells.length - 1" @click="move(cell, 1)"><nb-icon name="down"></nb-icon></button>
+            <button type="button" class="nb-tool" title="Delete (D, D)" aria-label="Delete" @click="remove(cell)"><nb-icon name="trash"></nb-icon></button>
+          </div>
+
+          <div :class="['nb-add', index === cells.length - 1 ? 'is-last' : '']">
+            <button type="button" class="nb-add-button" @click="insert(index + 1, 'code')"><nb-icon name="plus"></nb-icon> Code</button>
+            <button type="button" class="nb-add-button" @click="insert(index + 1, 'text')"><nb-icon name="plus"></nb-icon> Text</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Menus -->
+  <div v-if="menu" ref="menu" popover="manual" class="nb-menu" role="menu" :style="{ left: menu.x + 'px', top: menu.y + 'px' }" @keydown="onMenuKey">
+    <template v-if="menu.name === 'notebook'">
+      <button type="button" role="menuitem" @click="choose(() => restart())">Restart (forget the variables)</button>
+      <button type="button" role="menuitem" @click="choose(() => restart(true))">Restart and run all</button>
+      <button type="button" role="menuitem" :disabled="!hasResults" @click="choose(() => clearResults(cells))">Clear all results</button>
+      <hr>
+      <button type="button" role="menuitem" @click="download">Download as Markdown</button>
+      <button type="button" role="menuitem" @click="openDialog('keys')">Keyboard shortcuts</button>
+      <template v-if="menuItems.length">
+        <hr>
+        <template v-for="item in menuItems" :key="item.label">
+          <a v-if="item.href" role="menuitem" :href="item.href" :target="item.isNewTab ? '_blank' : null" rel="noopener" @click="menu = null">{{ item.label }}</a>
+          <button v-else type="button" role="menuitem" :class="item.isDanger ? 'is-danger' : ''" @click="act(item)">{{ item.label }}</button>
+        </template>
+      </template>
+    </template>
+    <template v-else>
+      <button type="button" role="menuitem" @click="copyValue">{{ menu.details.value.isPrimitive || !menu.details.cell.isLive ? 'Copy' : 'Copy as JSON' }}</button>
+      <button v-if="menu.details.keys?.length" type="button" role="menuitem" @click="copyKeys">Copy the path to it</button>
+      <button v-if="menu.details.cell.isLive" type="button" role="menuitem" @click="keepValue">Keep in a variable</button>
+    </template>
+  </div>
+
+  <div v-if="toast" ref="toast" popover="manual" class="nb-toast" role="status">{{ toast.text }} <button v-if="toast.action" type="button" @click="toast.action.act()">{{ toast.action.label }}</button></div>
+
+  <!-- Dialogs -->
+  <dialog v-if="dialog" ref="dialog" class="nb-dialog" aria-labelledby="nb-dialog-title" @close="onDialogClosed" @click.self="closeDialog">
+    <div class="nb-dialog-body">
+      <button type="button" class="nb-dialog-close" aria-label="Close" @click="closeDialog"><nb-icon name="close"></nb-icon></button>
+        <h2 id="nb-dialog-title">Keyboard shortcuts</h2>
+        <dl class="nb-keys">
+          <div><dt><kbd>Shift</kbd> <kbd>Enter</kbd></dt><dd>Run the cell and go to the next one</dd></div>
+          <div><dt><kbd>{{ mod }}</kbd> <kbd>Enter</kbd></dt><dd>Run the cell and stay</dd></div>
+          <div><dt><kbd>{{ alt }}</kbd> <kbd>Enter</kbd></dt><dd>Run the cell and add one below</dd></div>
+          <div><dt><kbd>Esc</kbd></dt><dd>Stop typing, to use the keys below</dd></div>
+          <div><dt><kbd>Enter</kbd></dt><dd>Type in the selected cell</dd></div>
+          <div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Go to another cell</dd></div>
+          <div><dt><kbd>A</kbd> <kbd>B</kbd></dt><dd>Add a cell above or below</dd></div>
+          <div><dt><kbd>M</kbd> <kbd>Y</kbd></dt><dd>Turn the cell into text or code</dd></div>
+          <div><dt><kbd>D</kbd> <kbd>D</kbd></dt><dd>Delete the cell</dd></div>
+          <div><dt><kbd>Z</kbd></dt><dd>Bring back the last deleted cell</dd></div>
+        </dl>
+    </div>
+  </dialog>

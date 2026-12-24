@@ -1,0 +1,17 @@
+<div :class="['nb-value', isEntry || isOpen ? 'is-block' : '']">
+  <span :class="['nb-value-head', canOpen ? 'can-open' : '']" :role="canOpen ? 'button' : null" :tabindex="canOpen ? 0 : null" :aria-expanded="canOpen ? isOpen : null"
+    @click="toggle" @keydown="onKey" @contextmenu.prevent.stop="menu"><span
+    v-if="canOpen || isEntry" :class="['nb-arrow', canOpen ? 'can-open' : '', isOpen ? 'is-open' : '']"></span><template
+    v-if="isEntry"><span :class="['t-entry', isDim ? 'is-dim' : '']">{{ name }}</span>: </template><span
+    v-for="part in value.parts" :class="'t-' + part[0]">{{ part[1] }}</span></span>
+  <div v-if="isOpen" class="nb-inside">
+    <div v-if="error" class="nb-dim">{{ error }}</div>
+    <div v-else-if="!value.inside" class="nb-dim">Loading…</div>
+    <template v-else>
+      <template v-for="group in groups" :key="group.key">
+        <nb-value v-for="(entry, i) in value.inside[group.key]" :key="i" :cell="cell" :value="entry[1]" :name="entry[0]" :is-dim="group.isDim(entry)" :keys="group.keys(entry)" :path="[...path, group.key, i]"></nb-value>
+        <div v-if="group.key === 'entries' && value.inside.more" class="nb-dim">and {{ value.inside.more.toLocaleString() }} more</div>
+      </template>
+    </template>
+  </div>
+</div>

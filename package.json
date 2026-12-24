@@ -1,0 +1,47 @@
+{
+  "name": "myjs-notebook",
+  "version": "0.1.0",
+  "description": "Embed a JavaScript notebook on any web page: text and code cells that run one at a time, with their results below.",
+  "type": "module",
+  "unpkg": "dist/myjs-notebook.min.js",
+  "jsdelivr": "dist/myjs-notebook.min.js",
+  "types": "dist/myjs-notebook.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "dev": "node build.mjs --watch --serve",
+    "test": "npm run build && node test/run.mjs",
+    "release": "node scripts/release.cjs",
+    "og-image": "node scripts/make-og-image.mjs",
+    "purge-cdn": "node scripts/purge-cdn.cjs",
+    "version": "npm run build && node scripts/update-changelog.cjs && git add dist CHANGELOG.md",
+    "prepublishOnly": "npm run build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/westc/myjs-notebook.git"
+  },
+  "keywords": [
+    "notebook",
+    "JavaScript",
+    "Jupyter",
+    "Markdown",
+    "embed"
+  ],
+  "author": "Chris West",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/westc/myjs-notebook/issues"
+  },
+  "homepage": "https://westc.github.io/myjs-notebook/",
+  "devDependencies": {
+    "@vue/compiler-dom": "3.5.43",
+    "acorn": "8.19.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.1",
+    "rollup": "5.2.1"
+  }
+}

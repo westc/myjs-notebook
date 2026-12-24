@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en-US">
+  <head>
+    <meta charset="utf-8" />
+    <title>A Notebook From a Gist &ndash; MyJS Notebook</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- With nothing in it, the tag only provides MyJSNotebook. -->
+    <script src="../dist/myjs-notebook.min.js"></script>
+    <link rel="stylesheet" href="examples.css" />
+  </head>
+  <body>
+    <p><a href="../#examples">&larr; All examples</a></p>
+    <h1>A notebook from a Gist</h1>
+    <p>
+      Paste the address of a <a href="https://gist.github.com/">GitHub Gist</a>
+      that has a Markdown or JavaScript file. Nothing in it runs until you run it.
+    </p>
+    <form class="controls" id="form">
+      <input id="address" aria-label="The Gist's address" placeholder="https://gist.github.com/&hellip;" autocomplete="off" spellcheck="false" required />
+      <button>Open</button>
+    </form>
+    <p id="problem" role="alert"></p>
+    <div id="tag" hidden>
+      <p>This tag puts it on your page:</p>
+      <pre><code id="code"></code></pre>
+    </div>
+    <div id="notebook"></div>
+
+    <script>
+      const byId = id => document.getElementById(id);
+      let notebook = null;
+
+      function openGist(address) {
+        const id = MyJSNotebook.gistIdFrom(address);
+        notebook?.destroy();
+        notebook = null;
+        byId('tag').hidden = !id;
+        byId('problem').textContent = id ? '' : 'That isn’t the address of a Gist.';
+        if (id) {
+          byId('code').textContent = `<script src="https://cdn.jsdelivr.net/npm/myjs-notebook@1/dist/myjs-notebook.min.js" data-gist="${id}"><\/script>`;
+          notebook = MyJSNotebook.create('#notebook', { gist: id });
+          // So that this page's address opens it again
+          history.replaceState(null, '', '?gist=' + id);
+        }
+      }
+
+      byId('form').addEventListener('submit', event => {
+        event.preventDefault();
+        openGist(byId('address').value.trim());
+      });
+
+      const asked = new URLSearchParams(location.search).get('gist');
+      if (asked) {
+        byId('address').value = asked;
+        openGist(asked);
+      }
+    </script>
+  </body>
+</html>

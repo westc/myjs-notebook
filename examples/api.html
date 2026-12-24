@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en-US">
+  <head>
+    <meta charset="utf-8" />
+    <title>Saving Notebooks &ndash; MyJS Notebook</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- With nothing in it, the tag only provides MyJSNotebook. -->
+    <script src="../dist/myjs-notebook.min.js"></script>
+    <link rel="stylesheet" href="examples.css" />
+  </head>
+  <body>
+    <p><a href="../#examples">&larr; All examples</a></p>
+    <h1>Saving notebooks</h1>
+    <p>
+      This page gives <code>MyJSNotebook.create()</code> a
+      <code>storage</code> that opens and saves notebooks, so there&rsquo;s a
+      Save button. It keeps them in this browser. Yours could send them to a
+      server instead.
+    </p>
+    <div class="controls" id="list" role="group" aria-label="Saved notebooks"></div>
+    <div id="notebook"></div>
+
+    <script>
+      const PREFIX = 'myjs-notebook-example:';
+
+      const storage = {
+        // Gives the notebook with that id, or null if there isn't one
+        async open(id) {
+          return JSON.parse(localStorage.getItem(PREFIX + id));
+        },
+        // Called by the Save button. If it throws, the notebook shows the error's message.
+        async save(notebook) {
+          notebook.id ??= String(Date.now());
+          const saved = await storage.open(notebook.id);
+          const version = (saved?.version ?? 0) + 1;
+          localStorage.setItem(PREFIX + notebook.id, JSON.stringify({
+            title: notebook.title || 'Untitled',
+            markdown: notebook.markdown,
+            version,
+          }));
+          showList();
+          return { version, message: `Saved version ${version}` };
+        },
+      };
+
+      const notebook = MyJSNotebook.create('#notebook', {
+        title: 'My first notebook',
+        cells: [
+          { type: 'text', source: 'Change something, then press **Save**.' },
+          { type: 'code', source: 'const name = "world";\n`Hello ${name}!`' },
+        ],
+        storage,
+        menu: [{ label: 'Delete', isDanger: true, onClick: remove }],
+      });
+
+      function remove() {
+        if (notebook.id != null) {
+          localStorage.removeItem(PREFIX + notebook.id);
+        }
+        notebook.open({ title: 'New notebook' });
+        showList();
+      }
+
+      function addButton(label, onClick) {
+        const button = document.createElement('button');
+        button.textContent = label;
+        button.onclick = onClick;
+        document.querySelector('#list').append(button);
+      }
+
+      // A button for each saved notebook
+      function showList() {
+        document.querySelector('#list').replaceChildren();
+        addButton('+ New', () => notebook.open({ title: 'New notebook' }));
+        for (const key of Object.keys(localStorage).filter(key => key.startsWith(PREFIX)).sort()) {
+          addButton(JSON.parse(localStorage.getItem(key)).title, () => notebook.open({ id: key.slice(PREFIX.length) }));
+        }
+      }
+      showList();
+    </script>
+  </body>
+</html>

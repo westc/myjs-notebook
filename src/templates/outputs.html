@@ -1,0 +1,24 @@
+<div class="nb-outputs" data-output-area>
+  <template v-for="{ item, i } in shown" :key="i">
+    <div v-if="item.kind === 'element'" class="nb-element" :data-slot="item.slot" :style="{ height: (notebook.heights[item.slot] ?? 0) + 'px' }"></div>
+    <iframe v-else-if="item.kind === 'saved-element' && item.html" class="nb-saved-element" title="What the cell showed" sandbox="allow-popups allow-popups-to-escape-sandbox" :srcdoc="page(item.html, notebook.theme)" :style="{ height: item.height + 'px' }"></iframe>
+    <div v-else-if="item.kind === 'saved-element'" class="nb-row nb-dim">Run the cell to see what it draws.</div>
+    <div v-else-if="item.kind === 'error'" class="nb-row nb-error" role="alert"><span v-if="item.count > 1" class="nb-count">{{ item.count }}</span><nb-icon v-else class="nb-row-icon" name="error"></nb-icon>{{ item.text }}</div>
+    <div v-else :class="['nb-row', 'log-' + item.key]" :style="item.groups.length ? { '--depth': item.groups.length } : null">
+      <span v-if="item.count > 1" class="nb-count">{{ item.count }}</span>
+      <button v-else-if="item.group" type="button" class="nb-row-icon nb-group" :aria-expanded="!isClosed(item)" :aria-label="isClosed(item) ? 'Open the group' : 'Close the group'" @click="toggleGroup(item)"><span :class="['nb-arrow can-open', isClosed(item) ? '' : 'is-open']"></span></button>
+      <nb-icon v-else-if="icon(item)" class="nb-row-icon" :name="icon(item)"></nb-icon>
+      <div v-if="item.table" class="nb-table-wrap">
+        <table class="nb-table">
+          <thead><tr><th v-for="header in item.table.headers" scope="col">{{ header }}</th></tr></thead>
+          <tbody><tr v-for="row in item.table.rows"><th scope="row">{{ row.index }}</th><td v-for="cell in row.cells"><span v-for="part in cell?.parts" :class="'t-' + part[0]">{{ part[1] }}</span></td></tr></tbody>
+        </table>
+        <div v-if="item.table.more" class="nb-dim">and {{ item.table.more.toLocaleString() }} more rows</div>
+      </div>
+      <div class="nb-values"><nb-value v-for="(value, v) in item.values" :key="v" :class="value.isJoined ? 'is-joined' : ''" :style="value.style" :cell="cell" :value="value" :path="[item.id, v]" :keys="[]"></nb-value></div>
+      <div v-if="item.stack" class="nb-dim nb-stack">{{ item.stack }}</div>
+      <button v-if="item.values.length" type="button" class="nb-row-menu" aria-label="Copy or keep this value" @click="notebook.openValueMenu($event, { cell, value: item.values[0], path: [item.id, 0], keys: [] })"><nb-icon name="more"></nb-icon></button>
+    </div>
+  </template>
+  <div v-if="cell.more" class="nb-row nb-dim">and {{ cell.more.toLocaleString() }} more that {{ cell.more === 1 ? 'isn’t' : 'aren’t' }} shown</div>
+</div>

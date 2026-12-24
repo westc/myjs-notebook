@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en-US">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MyJS Notebook &ndash; Embed a JavaScript notebook on any page</title>
+    <meta name="description" content="Embed a JavaScript notebook on any web page with one script tag: text and code cells that run one at a time, with their results below. Opens GitHub Gists too." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="MyJS Notebook" />
+    <meta property="og:description" content="Embed a JavaScript notebook on any web page with one script tag." />
+    <meta property="og:url" content="https://westc.github.io/myjs-notebook/" />
+    <meta property="og:image" content="https://westc.github.io/myjs-notebook/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="MyJS Notebook: a JavaScript notebook you can drop into any page" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpolygon points='1,10 8,3 31,3 24,10' fill='%234a4a4a'/%3E%3Cpolygon points='8,3 31,3 29,5 10,5' fill='%232e2e2e'/%3E%3Cpolygon points='24,10 31,3 31,24 24,31' fill='%23c7b000'/%3E%3Crect x='1' y='10' width='23' height='21' rx='1.5' fill='%23f7df1e'/%3E%3Ctext x='22' y='28.5' text-anchor='end' font-family='Arial,sans-serif' font-size='11.5' font-weight='800' letter-spacing='-0.3' fill='%231a1a1a'%3EJS%3C/text%3E%3C/svg%3E" />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #fff;
+        --bg-alt: #f6f7f9;
+        --text: #1f2328;
+        --muted: #59636e;
+        --border: #d8dee4;
+        --accent: #1a73e8;
+        --accent-hover: #1765cc;
+        --accent-text: #fff;
+        --code-bg: #f3f4f6;
+        --card-bg: #fff;
+        --shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.06);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color-scheme: dark;
+          --bg: #17181a;
+          --bg-alt: #1e1f22;
+          --text: #e6e6e6;
+          --muted: #a0a6ad;
+          --border: #34373c;
+          --accent: #8ab4f8;
+          --accent-hover: #aecbfa;
+          --accent-text: #202124;
+          --code-bg: #24262a;
+          --card-bg: #202124;
+          --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.3);
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        background-color: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        line-height: 1.55;
+        margin: 0;
+      }
+      a {
+        color: var(--accent);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      code,
+      pre {
+        font-family: ui-monospace, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+      }
+      :not(pre) > code {
+        background-color: var(--code-bg);
+        border-radius: 4px;
+        font-size: 0.9em;
+        padding: 0.1em 0.35em;
+        white-space: nowrap;
+      }
+      .container {
+        margin: 0 auto;
+        max-width: 1120px;
+        padding: 0 24px;
+      }
+
+      /* Header */
+      header {
+        backdrop-filter: blur(8px);
+        background-color: color-mix(in srgb, var(--bg) 85%, transparent);
+        border-bottom: 1px solid var(--border);
+        position: sticky;
+        top: 0;
+        z-index: 10;
+      }
+      header .container {
+        align-items: center;
+        display: flex;
+        gap: 24px;
+        height: 56px;
+      }
+      header nav {
+        display: flex;
+        gap: 20px;
+        margin-left: auto;
+      }
+      header nav a {
+        color: var(--muted);
+        font-size: 14px;
+        font-weight: 500;
+      }
+      header nav a:hover {
+        color: var(--text);
+        text-decoration: none;
+      }
+
+      /* Logo */
+      .logo {
+        align-items: center;
+        color: var(--text);
+        display: inline-flex;
+        font-weight: 700;
+        gap: 7px;
+        letter-spacing: -0.01em;
+        line-height: 1;
+      }
+      .logo:hover {
+        text-decoration: none;
+      }
+      .logo-mark {
+        flex: none;
+        height: 26px;
+        width: 26px;
+      }
+      .logo-text {
+        font-size: 19px;
+      }
+      .logo-my {
+        font-weight: 400;
+        opacity: 0.8;
+      }
+
+      /* Hero */
+      .hero {
+        padding-bottom: 40px;
+        padding-top: 72px;
+        text-align: center;
+      }
+      .hero h1 {
+        font-size: clamp(32px, 5vw, 52px);
+        letter-spacing: -0.03em;
+        line-height: 1.1;
+        margin: 0 auto 18px;
+        max-width: 780px;
+      }
+      .hero h1 .highlight {
+        background: linear-gradient(transparent 62%, rgb(247 223 30 / 0.55) 62%);
+      }
+      @media (prefers-color-scheme: dark) {
+        .hero h1 .highlight {
+          background: linear-gradient(transparent 70%, rgb(247 223 30 / 0.35) 70%);
+        }
+      }
+      .hero p.lead {
+        color: var(--muted);
+        font-size: clamp(16px, 2vw, 19px);
+        margin: 0 auto 32px;
+        max-width: 640px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        justify-content: center;
+        margin-bottom: 32px;
+      }
+      .button {
+        align-items: center;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        color: var(--text);
+        display: inline-flex;
+        font-size: 15px;
+        font-weight: 600;
+        gap: 8px;
+        height: 42px;
+        padding: 0 18px;
+      }
+      .button:hover {
+        background-color: var(--bg-alt);
+        text-decoration: none;
+      }
+      .button.primary {
+        background-color: var(--accent);
+        border-color: var(--accent);
+        color: var(--accent-text);
+      }
+      .button.primary:hover {
+        background-color: var(--accent-hover);
+      }
+
+      /* Install snippet */
+      .snippet {
+        align-items: center;
+        background-color: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        display: flex;
+        gap: 12px;
+        margin: 0 auto;
+        max-width: 760px;
+        padding: 10px 10px 10px 16px;
+        text-align: left;
+      }
+      .snippet code {
+        flex-grow: 1;
+        font-size: 13.5px;
+        overflow-x: auto;
+        white-space: nowrap;
+      }
+      .copy-button {
+        background-color: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        color: var(--text);
+        cursor: pointer;
+        flex-shrink: 0;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        height: 32px;
+        padding: 0 12px;
+      }
+      .copy-button:hover {
+        background-color: var(--bg-alt);
+      }
+
+      /* Sections */
+      section {
+        padding: 56px 0;
+      }
+      section#demo {
+        padding-top: 8px;
+      }
+      section.alt {
+        background-color: var(--bg-alt);
+        border-bottom: 1px solid var(--border);
+        border-top: 1px solid var(--border);
+      }
+      h2 {
+        font-size: clamp(24px, 3.2vw, 32px);
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+        margin: 0 0 10px;
+      }
+      .section-lead {
+        color: var(--muted);
+        font-size: 17px;
+        margin: 0 0 28px;
+        max-width: 720px;
+      }
+
+      /* Demo notebook (as tall as what's in it) */
+      .notebook-frame {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: var(--shadow);
+      }
+      .notebook-frame myjs-notebook {
+        border-radius: 11px;
+      }
+      .demo-hint {
+        color: var(--muted);
+        font-size: 14px;
+        margin: 12px 0 0;
+        text-align: center;
+      }
+      kbd {
+        background-color: var(--card-bg);
+        border: 1px solid var(--border);
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        font-family: inherit;
+        font-size: 0.85em;
+        padding: 0 5px;
+      }
+
+      /* Features */
+      .features {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      }
+      .feature {
+        background-color: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+      }
+      .feature .icon {
+        align-items: center;
+        background-color: color-mix(in srgb, var(--accent) 14%, transparent);
+        border-radius: 8px;
+        color: var(--accent);
+        display: inline-flex;
+        height: 36px;
+        justify-content: center;
+        margin-bottom: 12px;
+        width: 36px;
+      }
+      .feature h3 {
+        font-size: 16px;
+        margin: 0 0 6px;
+      }
+      .feature p {
+        color: var(--muted);
+        font-size: 14.5px;
+        margin: 0;
+      }
+
+      /* Examples */
+      .examples {
+        display: grid;
+        gap: 16px;
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      }
+      a.example {
+        background-color: var(--card-bg);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        color: inherit;
+        display: block;
+        padding: 20px;
+        transition: border-color 0.15s, transform 0.15s;
+      }
+      a.example:hover {
+        border-color: var(--accent);
+        text-decoration: none;
+        transform: translateY(-2px);
+      }
+      a.example h3 {
+        color: var(--accent);
+        font-size: 16px;
+        margin: 0 0 6px;
+      }
+      a.example p {
+        color: var(--muted);
+        font-size: 14.5px;
+        margin: 0;
+      }
+
+      /* Usage */
+      pre.code-block {
+        background-color: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        font-size: 13.5px;
+        line-height: 1.6;
+        margin: 0 0 28px;
+        overflow-x: auto;
+        padding: 18px 20px;
+      }
+      .code-block .c {
+        color: #6a737d;
+      }
+      .code-block .t {
+        color: #22863a;
+      }
+      .code-block .a {
+        color: #6f42c1;
+      }
+      .code-block .s {
+        color: #b3591f;
+      }
+      @media (prefers-color-scheme: dark) {
+        .code-block .c {
+          color: #8b949e;
+        }
+        .code-block .t {
+          color: #7ee787;
+        }
+        .code-block .a {
+          color: #d2a8ff;
+        }
+        .code-block .s {
+          color: #ffa657;
+        }
+      }
+      .subheading {
+        font-size: 20px;
+        letter-spacing: -0.01em;
+        margin: 36px 0 8px;
+      }
+      table.attributes {
+        border-collapse: collapse;
+        font-size: 15px;
+        width: 100%;
+      }
+      table.attributes th,
+      table.attributes td {
+        border-bottom: 1px solid var(--border);
+        padding: 10px 12px;
+        text-align: left;
+        vertical-align: top;
+      }
+      table.attributes th {
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      table.attributes td:first-child {
+        white-space: nowrap;
+      }
+      .table-wrapper {
+        overflow-x: auto;
+      }
+
+      /* Footer */
+      footer {
+        border-top: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 14px;
+        padding: 28px 0;
+      }
+      footer .container {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 24px;
+        justify-content: space-between;
+      }
+      footer nav {
+        display: flex;
+        gap: 20px;
+      }
+
+      @media (max-width: 760px) {
+        header nav a.optional {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="container">
+        <a class="logo" href="./"><svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><polygon points="1,10 8,3 31,3 24,10" fill="#4a4a4a"/><polygon points="8,3 31,3 29,5 10,5" fill="#2e2e2e"/><polygon points="24,10 31,3 31,24 24,31" fill="#c7b000"/><rect x="1" y="10" width="23" height="21" rx="1.5" fill="#f7df1e"/><text x="22" y="28.5" text-anchor="end" font-size="11.5" font-weight="800" letter-spacing="-0.3" fill="#1a1a1a">JS</text></svg><span class="logo-text"><span class="logo-my">My</span>JS Notebook</span></a>
+        <nav>
+          <a class="optional" href="#demo">Demo</a>
+          <a class="optional" href="#features">Features</a>
+          <a class="optional" href="#usage">Usage</a>
+          <a href="#examples">Examples</a>
+          <a href="https://github.com/westc/myjs-notebook">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <div class="hero container">
+        <h1>A JavaScript notebook you can <span class="highlight">drop into any page</span></h1>
+        <p class="lead">
+          Add one script tag and your readers get text and code on one page,
+          like a Jupyter notebook. They can change the code, run it a cell at a
+          time, and see the results right below.
+        </p>
+        <div class="actions">
+          <a class="button primary" href="#demo">Try it now</a>
+          <a class="button" href="#usage">Get started</a>
+          <a class="button" href="#examples">See examples</a>
+        </div>
+        <div class="snippet">
+          <code id="install-snippet">&lt;script src="https://cdn.jsdelivr.net/npm/myjs-notebook@1/dist/myjs-notebook.min.js" data-notebook&gt;&lt;/script&gt;</code>
+          <button class="copy-button" type="button" data-copy-target="install-snippet">Copy</button>
+        </div>
+      </div>
+
+      <section id="demo">
+        <div class="container">
+          <div class="notebook-frame">
+            <!-- data-top is the height of this page's header, which stays at the top. -->
+            <script src="dist/myjs-notebook.min.js" data-title="How far is the horizon?" data-top="57">
+              The higher you stand, the farther you see. This notebook works out how far. Press **Run all**, or click a cell and press Shift+Enter to run it and go to the next one.
+
+              ```js
+              const EARTH_RADIUS = 6371000; // in meters
+              const horizon = height => Math.sqrt(2 * EARTH_RADIUS * height + height ** 2) / 1000;
+
+              horizon(1.7).toFixed(1) + ' km, standing on a beach'
+              ```
+
+              ## From higher up
+
+              Cells share their variables, so this one can use `horizon()` from the first. Add a place of your own and run it again.
+
+              ```js
+              const places = [
+                { place: 'Lighthouse', height: 40 },
+                { place: 'Eiffel Tower', height: 276 },
+                { place: 'Burj Khalifa', height: 555 },
+                { place: 'Mount Fuji', height: 3776 },
+              ];
+              const views = places.map(({ place, height }) => ({ place, height, km: Math.round(horizon(height)) }));
+              console.table(views);
+              ```
+
+              ## As a chart
+
+              If a cell ends with an element, it's shown.
+
+              ```js
+              const chart = document.createElement('div');
+              const farthest = Math.max(...views.map(view => view.km));
+              for (const { place, km } of views) {
+                const bar = document.createElement('div');
+                bar.textContent = `${place}: ${km} km`;
+                bar.style.cssText = `width: ${km / farthest * 100}%; min-width: 11em; box-sizing: border-box; margin: 4px 0; padding: 6px 10px; border-radius: 6px; background: #f7df1e; color: #14161c;`;
+                chart.append(bar);
+              }
+              chart
+              ```
+
+              ## Something to move
+
+              Elements still work after they're shown.
+
+              ```js
+              const slider = Object.assign(document.createElement('input'), { type: 'range', min: 1, max: 9000, value: 100, ariaLabel: 'Height in meters' });
+              const answer = document.createElement('p');
+              slider.oninput = () => {
+                answer.textContent = `From ${slider.value} m you can see ${horizon(Number(slider.value)).toFixed(0)} km.`;
+              };
+              slider.oninput();
+              const view = document.createElement('div');
+              view.append(slider, answer);
+              view
+              ```
+            </script>
+          </div>
+          <p class="demo-hint">
+            <kbd>Shift</kbd>+<kbd>Enter</kbd> runs a cell and goes to the next one.
+            <kbd>Ctrl</kbd>/<kbd>&#8984;</kbd>+<kbd>Enter</kbd> runs it and stays there.
+          </p>
+        </div>
+      </section>
+
+      <section class="alt" id="features">
+        <div class="container">
+          <h2>Made for lessons, docs and blog posts</h2>
+          <p class="section-lead">No build step, no server and nothing to configure.</p>
+          <div class="features">
+            <div class="feature">
+              <span class="icon"><svg width="18" height="18" viewBox="0 0 16 16"><path d="M5.5 4L1.75 8l3.75 4M10.5 4l3.75 4-3.75 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <h3>One script tag</h3>
+              <p>Write the notebook inside the tag as Markdown, and it appears right where the tag is.</p>
+            </div>
+            <div class="feature">
+              <span class="icon"><svg width="18" height="18" viewBox="0 0 16 16"><path d="M9 1.75H4.5a1 1 0 0 0-1 1v10.5a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-8zM9 1.75v3.5h3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+              <h3>Opens Gists and files</h3>
+              <p>Show a notebook from a GitHub Gist with <code>data-gist</code>, or from a file with <code>data-src</code>.</p>
+            </div>
+            <div class="feature">
+              <span class="icon"><svg width="18" height="18" viewBox="0 0 16 16"><path d="M8 1.5l5.5 2v4c0 3.5-2.5 6-5.5 7-3-1-5.5-3.5-5.5-7v-4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+              <h3>Kept away from your page</h3>
+              <p>Code runs in a closed-off frame that can&rsquo;t reach your page, its cookies or its storage.</p>
+            </div>
+            <div class="feature">
+              <span class="icon"><svg width="18" height="18" viewBox="0 0 16 16"><path d="M4 5l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.5 11h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+              <h3>Results worth reading</h3>
+              <p>Objects that open, <code>console.table()</code>, charts, sliders, or anything else you can make with HTML.</p>
+            </div>
+            <div class="feature">
+              <span class="icon"><svg width="18" height="18" viewBox="0 0 16 16"><path d="M8 1.75l5.75 3v6.5L8 14.25l-5.75-3v-6.5zM2.25 4.75L8 7.75l5.75-3M8 7.75v6.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></span>
+              <h3>Packages and await</h3>
+              <p>Import from npm by name, and use <code>await</code> anywhere in a cell.</p>
+            </div>
+            <div class="feature">
+              <span class="icon"><svg width="18" height="18" viewBox="0 0 16 16"><path d="M8 2v8M4.75 7L8 10.25 11.25 7M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <h3>Save it your way</h3>
+              <p>Readers can download their copy. Give it a <code>save()</code> function and it gets a Save button too.</p>
+            </div>
+            <div class="feature">
+              <span class="icon"><svg width="18" height="18" viewBox="0 0 16 16"><path d="M8 1.75v12.5M5 4.5l3-2.75 3 2.75M5 11.5l3 2.75 3-2.75" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <h3>As tall as it needs</h3>
+              <p>It&rsquo;s part of the page, so there&rsquo;s no scrolling box inside a scrolling page, and your CSS doesn&rsquo;t change it.</p>
+            </div>
+            <div class="feature">
+              <span class="icon"><svg width="18" height="18" viewBox="0 0 16 16"><path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+              <h3>Light &amp; dark themes</h3>
+              <p>Follows the visitor&rsquo;s system theme, or pick one with <code>data-theme</code>.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="usage">
+        <div class="container">
+          <h2>Get started</h2>
+          <p class="section-lead">
+            Add the script wherever you want the notebook to be. Text is
+            Markdown, and each <code>js</code> block becomes a cell that can be run.
+          </p>
+<pre class="code-block"><code><span class="t">&lt;script</span> <span class="a">src</span>=<span class="s">"https://cdn.jsdelivr.net/npm/myjs-notebook@1/dist/myjs-notebook.min.js"</span> <span class="a">data-title</span>=<span class="s">"Averages"</span><span class="t">&gt;</span>
+  Change the numbers and press **Run**.
+
+  ```js
+  const numbers = [3, 4, 8];
+  numbers.reduce((a, b) =&gt; a + b) / numbers.length
+  ```
+<span class="t">&lt;/script&gt;</span></code></pre>
+          <div class="table-wrapper">
+            <table class="attributes">
+              <thead>
+                <tr><th>Attribute</th><th>Description</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>data-title</code></td>
+                  <td>The notebook&rsquo;s title.</td>
+                </tr>
+                <tr>
+                  <td><code>data-gist</code></td>
+                  <td>The id or address of a GitHub Gist to open, public or secret.</td>
+                </tr>
+                <tr>
+                  <td><code>data-file</code></td>
+                  <td>Which of the Gist&rsquo;s files to open. Otherwise it&rsquo;s the first notebook, Markdown or JavaScript file.</td>
+                </tr>
+                <tr>
+                  <td><code>data-src</code></td>
+                  <td>The address of a <code>.md</code> or <code>.js</code> file to open.</td>
+                </tr>
+                <tr>
+                  <td><code>data-theme</code></td>
+                  <td><code>"light"</code> or <code>"dark"</code>. Follows the system&rsquo;s theme by default.</td>
+                </tr>
+                <tr>
+                  <td><code>data-top</code></td>
+                  <td>The height in pixels of a header that stays at the top of your page, so that the notebook&rsquo;s bar stops below it.</td>
+                </tr>
+                <tr>
+                  <td><code>data-draft</code></td>
+                  <td>A name to keep a visitor&rsquo;s changes under in their browser. Without one, they&rsquo;re gone when the page closes.</td>
+                </tr>
+                <tr>
+                  <td><code>data-notebook</code></td>
+                  <td>Makes an empty notebook.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h3 class="subheading">Or create notebooks with JavaScript</h3>
+          <p class="section-lead">
+            A script tag with none of those attributes and nothing inside only
+            provides <code>MyJSNotebook</code>. With <code>storage</code>, your
+            page decides where notebooks are saved. Try it on the
+            <a href="examples/api.html">saving example</a>.
+          </p>
+<pre class="code-block"><code><span class="t">&lt;script</span> <span class="a">src</span>=<span class="s">"https://cdn.jsdelivr.net/npm/myjs-notebook@1/dist/myjs-notebook.min.js"</span><span class="t">&gt;&lt;/script&gt;</span>
+
+const notebook = MyJSNotebook.create(<span class="s">'#lesson'</span>, {
+  markdown: <span class="s">'# Hello'</span>,
+  storage: {
+    <span class="c">// Adds a Save button</span>
+    async save(notebook) {
+      await saveSomewhere(notebook.title, notebook.markdown);
+      return { message: <span class="s">'Saved'</span> };
+    },
+  },
+});
+
+await notebook.ready;
+notebook.runAll();
+notebook.destroy();  <span class="c">// removes the notebook</span></code></pre>
+          <p class="demo-hint">
+            See the <a href="https://github.com/westc/myjs-notebook#readme">README</a> for all of the details.
+          </p>
+        </div>
+      </section>
+
+      <section class="alt" id="examples">
+        <div class="container">
+          <h2>Examples</h2>
+          <p class="section-lead">See MyJS Notebook in different kinds of pages.</p>
+          <div class="examples">
+            <a class="example" href="examples/example.html">
+              <h3>From a file &rarr;</h3>
+              <p>A lesson that&rsquo;s kept in a Markdown file and opened with <code>data-src</code>.</p>
+            </a>
+            <a class="example" href="examples/gist.html">
+              <h3>From a Gist &rarr;</h3>
+              <p>Paste a GitHub Gist&rsquo;s address to open it, and copy the tag that puts it on your page.</p>
+            </a>
+            <a class="example" href="examples/api.html">
+              <h3>Saving notebooks &rarr;</h3>
+              <p>Uses <code>MyJSNotebook.create()</code> to save and open notebooks without a server.</p>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container">
+        <span>&copy; 2026-present Chris West &middot; Released under the <a href="https://github.com/westc/myjs-notebook/blob/main/LICENSE">MIT License</a></span>
+        <nav>
+          <a href="https://westc.github.io/myjs-pad/">MyJS Pad</a>
+          <a href="https://github.com/westc/myjs-notebook">GitHub</a>
+          <a href="https://www.npmjs.com/package/myjs-notebook">npm</a>
+        </nav>
+      </div>
+    </footer>
+
+    <script>
+      // Copy buttons
+      for (const button of document.querySelectorAll('[data-copy-target]')) {
+        button.addEventListener('click', async () => {
+          const target = document.getElementById(button.dataset.copyTarget);
+          try {
+            await navigator.clipboard.writeText(target.textContent);
+            button.textContent = 'Copied!';
+          }
+          catch (e) {
+            button.textContent = 'Press Ctrl+C';
+            getSelection().selectAllChildren(target);
+          }
+          setTimeout(() => button.textContent = 'Copy', 1600);
+        });
+      }
+    </script>
+  </body>
+</html>

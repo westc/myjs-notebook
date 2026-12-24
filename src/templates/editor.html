@@ -1,0 +1,8 @@
+<div :class="['nb-editor', 'is-' + language]">
+  <textarea v-if="isPlain" ref="plain" :value="modelValue" :aria-label="label" :placeholder="placeholder" spellcheck="false" autocapitalize="off" autocomplete="off"
+    @input="onPlain" @keydown="onPlainKey" @focus="$emit('focus')" @blur="$emit('blur')"></textarea>
+  <template v-else>
+    <div v-show="isAce" ref="ace"></div>
+    <pre v-if="!isAce" class="nb-editor-wait">{{ modelValue + '\n' }}</pre>
+  </template>
+</div>

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en-US">
+  <head>
+    <meta charset="utf-8" />
+    <title>A Notebook From a File &ndash; MyJS Notebook</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="examples.css" />
+  </head>
+  <body>
+    <p><a href="../#examples">&larr; All examples</a></p>
+    <h1>A notebook from a file</h1>
+    <p>
+      This lesson is in <a href="lesson.md">lesson.md</a>, and the script tag
+      has its address in <code>data-src</code>. It also has a
+      <code>data-draft</code>, so what you change is still here when you come
+      back.
+    </p>
+    <script src="../dist/myjs-notebook.min.js" data-src="lesson.md" data-draft="example-lesson"></script>
+    <p>The page goes on after the notebook, however long it gets.</p>
+  </body>
+</html>

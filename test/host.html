@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!-- A page on another site, with styles that would break a notebook if they got into it -->
+<html lang="en"><head><meta charset="utf-8"><title>Someone's blog</title>
+<style>
+  html { font-size: 62.5%; } body { max-width: 760px; margin: 40px auto; font: 1.8rem/1.4 Georgia, serif; background: #fff8ee; color: #400; }
+  div { letter-spacing: 1px; } button, input { background: red !important; font: 30px cursive; } svg { display: none; } textarea { height: 200px; } pre { background: lime; }
+  * { box-sizing: content-box; } :root { --text: lime; --bg: magenta; }
+</style></head><body>
+<h1>Averages</h1>
+<p>Try it here:</p>
+<script id="tag" src="/dist/myjs-notebook.min.js" data-theme="light" data-title="Averages">
+  # The average
+
+  Change the numbers and press **Run**.
+
+  ```js
+  const numbers = [3, 4, 8];
+  numbers.reduce((a, b) => a + b) / numbers.length
+  ```
+</script>
+<p id="after">After the first notebook.</p>
+<div id="second"></div>
+<p id="end">The end of the page.</p>
+</body></html>
