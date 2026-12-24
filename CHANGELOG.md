@@ -6,6 +6,9 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-24
+
 - First release. Until now it was part of [myjs.dev](https://myjs.dev/).
 
-[Unreleased]: https://github.com/westc/myjs-notebook/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/westc/myjs-notebook/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/westc/myjs-notebook/compare/v0.1.0...v1.0.0
