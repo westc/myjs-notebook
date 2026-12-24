@@ -6,6 +6,7 @@ import { parse } from 'acorn';
 
 const { compileCell, useParser } = await import('../src/compile.js');
 useParser(parse); // the browser gets it from a CDN
+const { toHtml } = await import('../src/embed.js');
 const { toMarkdown, fromMarkdown, fromJavaScript, gistIdFrom } = await import('../src/format.js');
 
 /* ---------- compile.js ---------- */
@@ -75,5 +76,17 @@ assert.equal(fromMarkdown('# T #\n').title, 'T');
 assert.deepEqual(fromJavaScript('// A \\\\\n// b \\\\\nx = 1;\n\n// C \\\\\ny').cells, [{ type: 'text', source: 'A\nb' }, { type: 'code', source: 'x = 1;' }, { type: 'text', source: 'C' }, { type: 'code', source: 'y' }]);
 const id = 'aa5a315d61ae9438b18d'; for (const a of [id, 'https://gist.github.com/' + id, 'https://gist.github.com/some-one/' + id + '#file-x', ' https://gist.github.com/x/' + id + '/raw ']) assert.equal(gistIdFrom(a), id, a);
 assert.equal(gistIdFrom('https://example.com/' + id), null);
+
+/* ---------- embed.js ---------- */
+
+const html = options => toHtml({ version: '1.4.2', ...options });
+const src = 'https://cdn.jsdelivr.net/npm/myjs-notebook@1/dist/myjs-notebook.min.js';
+assert.equal(html({ gist: id }), `<script src="${src}" data-gist="${id}"></script>\n`);
+assert.equal(html({ cells: [{ type: 'code', source: ' ' }] }), `<script src="${src}" data-notebook></script>\n`);
+assert.equal(html({ title: 'A "b" & <c>', cells: [{ type: 'text', source: 'Hi' }, { type: 'code', source: 'if (a) {\n\n  b\n}' }] }),
+  `<script src="${src}" data-title="A &#34;b&#34; &#38; &#60;c&#62;">\n  Hi\n\n  ${T}js\n  if (a) {\n\n    b\n  }\n  ${T}\n</script>\n`);
+// A block that's only shown would become a cell, if nothing said that this is a notebook
+assert.match(html({ title: 'T', cells: [{ type: 'text', source: T + 'js\n1\n' + T }] }), /min\.js">\n  <!-- MyJS Notebook: T -->\n/);
+assert.match(html({ isPage: true, title: '<T>' }), /<title>&#60;T&#62;<\/title>[^]* data-title="&#60;T&#62;" data-notebook><\/script>\n  <\/body>/);
 
 console.log('ALL PASSED');

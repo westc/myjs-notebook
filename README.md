@@ -36,6 +36,9 @@ Or open one that's somewhere else:
 <script src="https://cdn.jsdelivr.net/npm/myjs-notebook@1/dist/myjs-notebook.min.js" data-src="/lesson.md"></script>
 ```
 
+Every notebook can also write its own tag: choose **Add it to a page** in its
+**⋯** menu, or press the logo below it.
+
 The script is also on unpkg, at
 `https://unpkg.com/myjs-notebook@1/dist/myjs-notebook.min.js`.
 
@@ -209,6 +212,7 @@ Install the development dependencies by running `npm install`.
 | `runtime.js`, `runner.js` | Running cells: the page's side and the frame's |
 | `compile.js` | Turns a cell into code that shares its variables and can run again |
 | `format.js`, `gist.js`, `drafts.js` | Markdown files, reading Gists, and `localStorage` |
+| `embed.js` | The HTML that "Add it to a page" gives |
 | `types.js` | The shapes that the JSDoc comments name |
 | `myjs-notebook.d.ts` | The TypeScript types of what pages use |
 

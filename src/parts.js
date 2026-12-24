@@ -48,6 +48,7 @@ const ICONS = {
   error: '<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.75v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.25" r=".9" fill="currentColor"/>',
   result: `${line('M9 4.5L5.5 8 9 11.5')}<circle cx="12" cy="8" r="1.1" fill="currentColor"/>`,
   back: line('M10 3L5 8l5 5'),
+  logo: '<g transform="scale(0.5)"><path d="M1 10l7-7h23l-7 7z" fill="#4a4a4a"/><path d="M24 10l7-7v21l-7 7z" fill="#c7b000"/><rect x="1" y="10" width="23" height="21" rx="1.5" fill="#f7df1e"/><text x="22" y="28.5" text-anchor="end" font-size="11.5" font-weight="800" letter-spacing="-0.3" fill="#1a1a1a">JS</text></g>',
 };
 
 /** An icon, by its name. */

@@ -4,6 +4,7 @@
 import { Runtime, cleanItem, isRepeat } from './runtime.js';
 import { addParts, formatKeys } from './parts.js';
 import { toMarkdown, filenameFor } from './format.js';
+import { toHtml } from './embed.js';
 import { drafts } from './drafts.js';
 import template from './templates/notebook.html';
 import runnerCode from './runner.js?text';
@@ -141,7 +142,8 @@ export function makeApp(Vue, root, options, notebook) {
       note: options.note,
 
       // What's open over it
-      dialog: null,
+      dialog: null, // or keys, or about
+      about: { tab: 'about', gist: null, what: 'this', isPage: false }, // tab can also be page
       menu: null,
       toast: null,
       removed: null,
@@ -171,6 +173,21 @@ export function makeApp(Vue, root, options, notebook) {
           return this.canSave ? 'Not saved yet' : this.draftKey ? 'Kept in this browser' : '';
         }
         return this.hasSaved ? 'Saved' : '';
+      },
+      /** @returns {string} */
+      scriptVersion: () => notebook.constructor.version,
+      /**
+       * The HTML that "Add it to a page" shows.
+       *
+       * @returns {string}
+       */
+      embedHtml() {
+        const { what, gist, isPage } = this.about;
+        return toHtml({
+          version: this.scriptVersion,
+          isPage,
+          ...(what === 'gist' ? { gist, title: isPage ? this.title.trim() : '' } : what === 'this' ? { title: this.title.trim(), cells: this.cells } : {}),
+        });
       },
       mod: () => (isMac ? '⌘' : 'Ctrl'),
       alt: () => (isMac ? '⌥' : 'Alt'),
@@ -975,10 +992,19 @@ export function makeApp(Vue, root, options, notebook) {
        */
       download() {
         this.menu = null;
-        const url = URL.createObjectURL(new Blob([this.markdown()], { type: 'text/markdown' }));
+        this.downloadText(this.markdown(), 'text/markdown', 'md');
+      },
+      /**
+       * @param {string} text
+       * @param {string} type
+       * @param {string} extension  Of the file, which is named after the notebook
+       * @returns {void}
+       */
+      downloadText(text, type, extension) {
+        const url = URL.createObjectURL(new Blob([text], { type }));
         const link = document.createElement('a');
         link.href = url;
-        link.download = filenameFor(this.title, 'md');
+        link.download = filenameFor(this.title, extension);
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       },
@@ -1004,6 +1030,17 @@ export function makeApp(Vue, root, options, notebook) {
         this.menu = null;
         this.dialog = name;
         this.$nextTick(() => this.$refs.dialog?.showModal());
+      },
+      /**
+       * Opens what's about MyJS Notebook, or how to put this notebook on a page.
+       *
+       * @param {'about'|'page'} tab
+       * @returns {void}
+       */
+      openAbout(tab) {
+        const gist = notebook.gist?.id ?? null;
+        this.about = { tab, gist, what: gist && !this.isChanged ? 'gist' : 'this', isPage: false };
+        this.openDialog('about');
       },
       /** @returns {void} */
       closeDialog() {

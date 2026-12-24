@@ -63,6 +63,7 @@
         </div>
       </div>
     </div>
+    <div class="nb-foot"><button type="button" class="nb-brand" title="About MyJS Notebook" @click="openAbout('about')"><nb-icon name="logo"></nb-icon> MyJS Notebook</button></div>
   </div>
 
   <!-- Menus -->
@@ -81,6 +82,9 @@
           <button v-else type="button" role="menuitem" :class="item.isDanger ? 'is-danger' : ''" @click="act(item)">{{ item.label }}</button>
         </template>
       </template>
+      <hr>
+      <button type="button" role="menuitem" @click="openAbout('page')">Add it to a page</button>
+      <button type="button" role="menuitem" @click="openAbout('about')">About MyJS Notebook</button>
     </template>
     <template v-else>
       <button type="button" role="menuitem" @click="copyValue">{{ menu.details.value.isPrimitive || !menu.details.cell.isLive ? 'Copy' : 'Copy as JSON' }}</button>
@@ -92,9 +96,10 @@
   <div v-if="toast" ref="toast" popover="manual" class="nb-toast" role="status">{{ toast.text }} <button v-if="toast.action" type="button" @click="toast.action.act()">{{ toast.action.label }}</button></div>
 
   <!-- Dialogs -->
-  <dialog v-if="dialog" ref="dialog" class="nb-dialog" aria-labelledby="nb-dialog-title" @close="onDialogClosed" @click.self="closeDialog">
+  <dialog v-if="dialog" ref="dialog" :class="['nb-dialog', dialog === 'about' && about.tab === 'page' ? 'is-wide' : '']" aria-labelledby="nb-dialog-title" @close="onDialogClosed" @click.self="closeDialog">
     <div class="nb-dialog-body">
       <button type="button" class="nb-dialog-close" aria-label="Close" @click="closeDialog"><nb-icon name="close"></nb-icon></button>
+      <template v-if="dialog === 'keys'">
         <h2 id="nb-dialog-title">Keyboard shortcuts</h2>
         <dl class="nb-keys">
           <div><dt><kbd>Shift</kbd> <kbd>Enter</kbd></dt><dd>Run the cell and go to the next one</dd></div>
@@ -108,5 +113,43 @@
           <div><dt><kbd>D</kbd> <kbd>D</kbd></dt><dd>Delete the cell</dd></div>
           <div><dt><kbd>Z</kbd></dt><dd>Bring back the last deleted cell</dd></div>
         </dl>
+      </template>
+      <template v-else>
+        <h2 id="nb-dialog-title" class="nb-about-name"><nb-icon name="logo"></nb-icon> MyJS Notebook</h2>
+        <div class="nb-tabs">
+          <button type="button" :aria-pressed="about.tab === 'about'" @click="about.tab = 'about'">About</button>
+          <button type="button" :aria-pressed="about.tab === 'page'" @click="about.tab = 'page'">Add it to a page</button>
+        </div>
+        <template v-if="about.tab === 'about'">
+          <p>A JavaScript notebook that anyone can put on their own page with one script tag. The code in it runs in a closed-off frame, away from the page.</p>
+          <p class="nb-links">
+            <a href="https://westc.github.io/myjs-notebook/" target="_blank" rel="noopener">Website</a>
+            <a href="https://github.com/westc/myjs-notebook#readme" target="_blank" rel="noopener">Documentation</a>
+            <a href="https://github.com/westc/myjs-notebook" target="_blank" rel="noopener">GitHub</a>
+            <a href="https://github.com/westc/myjs-notebook/issues" target="_blank" rel="noopener">Report an issue</a>
+          </p>
+          <p class="nb-fine">Version {{ scriptVersion }} · MIT License © 2026-present Chris West</p>
+        </template>
+        <template v-else>
+          <p>{{ about.isPage ? 'Save this as an .html file, and it’s a page with only the notebook.' : 'Paste this into your page’s HTML, where the notebook should be.' }}</p>
+          <div class="nb-choices">
+            <div class="nb-tabs" role="group" aria-label="Which notebook">
+              <button v-if="about.gist" type="button" :aria-pressed="about.what === 'gist'" @click="about.what = 'gist'">From its Gist</button>
+              <button type="button" :aria-pressed="about.what === 'this'" @click="about.what = 'this'">This notebook</button>
+              <button type="button" :aria-pressed="about.what === 'empty'" @click="about.what = 'empty'">An empty one</button>
+            </div>
+            <div class="nb-tabs" role="group" aria-label="How much HTML">
+              <button type="button" :aria-pressed="!about.isPage" @click="about.isPage = false">Script tag</button>
+              <button type="button" :aria-pressed="about.isPage" @click="about.isPage = true">Whole page</button>
+            </div>
+          </div>
+          <pre class="nb-html" tabindex="0" aria-label="HTML">{{ embedHtml }}</pre>
+          <p class="nb-fine"><template v-if="about.what === 'gist'">It opens the Gist, so what’s saved there later shows up too.<template v-if="isChanged"> Your unsaved changes aren’t in it.</template></template><template v-else-if="about.what === 'this'">The notebook is inside the tag, as it is now. It’s Markdown, so you can change it there.</template><template v-else>Your visitors start with nothing in it.</template> <a href="https://github.com/westc/myjs-notebook#attributes" target="_blank" rel="noopener">What else the tag can do</a></p>
+          <div class="nb-choices">
+            <button type="button" class="btn btn-small" @click="copy(embedHtml, 'Copied')"><nb-icon name="copy"></nb-icon> Copy</button>
+            <button v-if="about.isPage" type="button" class="btn btn-small btn-ghost" @click="downloadText(embedHtml, 'text/html', 'html')">Download</button>
+          </div>
+        </template>
+      </template>
     </div>
   </dialog>

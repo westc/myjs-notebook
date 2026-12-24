@@ -1857,6 +1857,7 @@ const ICONS = {
   error: '<circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.75v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.25" r=".9" fill="currentColor"/>',
   result: `${line('M9 4.5L5.5 8 9 11.5')}<circle cx="12" cy="8" r="1.1" fill="currentColor"/>`,
   back: line('M10 3L5 8l5 5'),
+  logo: '<g transform="scale(0.5)"><path d="M1 10l7-7h23l-7 7z" fill="#4a4a4a"/><path d="M24 10l7-7v21l-7 7z" fill="#c7b000"/><rect x="1" y="10" width="23" height="21" rx="1.5" fill="#f7df1e"/><text x="22" y="28.5" text-anchor="end" font-size="11.5" font-weight="800" letter-spacing="-0.3" fill="#1a1a1a">JS</text></g>',
 };
 
 /** An icon, by its name. */
@@ -2566,6 +2567,92 @@ function filenameFor(title, extension) {
   return `${name || 'notebook'}.${extension}`;
 }
 
+/* ==================== embed.js ==================== */
+
+/* The HTML that puts a notebook on a page, for "Add it to a page" in the
+   notebook's menu. */
+
+/**
+ * @param {string} text
+ * @returns {string} The text, to go inside an attribute's quotes or an element
+ */
+const escapeHtml = text => text.replace(/[&"<>]/g, char => `&#${char.charCodeAt(0)};`);
+
+/**
+ * Keeps Markdown from ending the script tag that it's in. A backslash before
+ * these doesn't change what they mean in a string or in Markdown.
+ *
+ * @param {string} markdown
+ * @returns {string}
+ */
+function forScript(markdown) {
+  const safe = markdown.replace(/<\/(script)/gi, '<\\/$1');
+  // After "<!--" and "<script", the tag's own end wouldn't count, unless there's a "-->" between
+  return /<script/i.test(safe) ? safe.replace(/<!--(?! cell -->| MyJS Notebook[^\n]*-->)/g, '<\\!--') : safe;
+}
+
+/**
+ * Writes a notebook the way it goes inside a script tag: its first line, which
+ * says it's a notebook, is only there if it would be read differently without it.
+ *
+ * @param {string} title
+ * @param {CellSource[]} cells
+ * @returns {{markdown: string, hasTitle: boolean}} Whether the title is in it
+ */
+function forTag(title, cells) {
+  const whole = toMarkdown({ title, cells }).trimEnd();
+  const plain = whole.replace(/^.*\n*/, '');
+  const isSame = JSON.stringify(fromMarkdown(plain).cells) === JSON.stringify(fromMarkdown(whole).cells);
+  return { markdown: forScript(isSame ? plain : whole), hasTitle: !isSame };
+}
+
+/**
+ * Writes the script tag for a notebook, or a page with it.
+ *
+ * @param {object} options
+ * @param {string} options.version  This script's version. The tag asks for the newest with the same major version.
+ * @param {string} [options.gist]  The id of the Gist to open, instead of having the notebook in the tag
+ * @param {string} [options.title]
+ * @param {CellSource[]} [options.cells]  With none that have anything in them, it's an empty notebook
+ * @param {boolean} [options.isPage]  Whether to write a whole page
+ * @returns {string}
+ */
+function toHtml({ version, gist = '', title = '', cells = [], isPage = false }) {
+  const src = `https://cdn.jsdelivr.net/npm/myjs-notebook@${version.split('.')[0]}/dist/myjs-notebook.min.js`;
+  const { markdown, hasTitle } = gist || !cells.some(({ source }) => source.trim()) ? { markdown: '', hasTitle: false } : forTag(title, cells);
+  const attributes = [
+    `src="${src}"`,
+    ...(gist ? [`data-gist="${escapeHtml(gist)}"`] : []),
+    ...(!gist && title && !hasTitle ? [`data-title="${escapeHtml(title)}"`] : []),
+    ...(!gist && !markdown ? ['data-notebook'] : []),
+  ].join(' ');
+  /**
+   * (A line without anything in it stays that way)
+   *
+   * @param {string} text
+   * @param {string} by
+   * @returns {string}
+   */
+  const indent = (text, by) => text.replace(/^(?=.)/gm, by);
+  const tag = markdown ? `<script ${attributes}>\n${indent(markdown, '  ')}\n</script>` : `<script ${attributes}></script>`;
+  return isPage ? `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>${escapeHtml(title || 'Notebook')}</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body { max-width: 960px; margin: 0 auto; }
+    </style>
+  </head>
+  <body>
+${indent(tag, '    ')}
+  </body>
+</html>
+` : `${tag}\n`;
+}
+
 /* ==================== drafts.js ==================== */
 
 /* What isn't saved yet, kept in this browser (localStorage) under a key the
@@ -2731,6 +2818,7 @@ const drafts = {
         </div>
       </div>
     </div>
+    <div class="nb-foot"><button type="button" class="nb-brand" title="About MyJS Notebook" @click="openAbout('about')"><nb-icon name="logo"></nb-icon> MyJS Notebook</button></div>
   </div>
 
   <!-- Menus -->
@@ -2749,6 +2837,9 @@ const drafts = {
           <button v-else type="button" role="menuitem" :class="item.isDanger ? 'is-danger' : ''" @click="act(item)">{{ item.label }}</button>
         </template>
       </template>
+      <hr>
+      <button type="button" role="menuitem" @click="openAbout('page')">Add it to a page</button>
+      <button type="button" role="menuitem" @click="openAbout('about')">About MyJS Notebook</button>
     </template>
     <template v-else>
       <button type="button" role="menuitem" @click="copyValue">{{ menu.details.value.isPrimitive || !menu.details.cell.isLive ? 'Copy' : 'Copy as JSON' }}</button>
@@ -2760,9 +2851,10 @@ const drafts = {
   <div v-if="toast" ref="toast" popover="manual" class="nb-toast" role="status">{{ toast.text }} <button v-if="toast.action" type="button" @click="toast.action.act()">{{ toast.action.label }}</button></div>
 
   <!-- Dialogs -->
-  <dialog v-if="dialog" ref="dialog" class="nb-dialog" aria-labelledby="nb-dialog-title" @close="onDialogClosed" @click.self="closeDialog">
+  <dialog v-if="dialog" ref="dialog" :class="['nb-dialog', dialog === 'about' && about.tab === 'page' ? 'is-wide' : '']" aria-labelledby="nb-dialog-title" @close="onDialogClosed" @click.self="closeDialog">
     <div class="nb-dialog-body">
       <button type="button" class="nb-dialog-close" aria-label="Close" @click="closeDialog"><nb-icon name="close"></nb-icon></button>
+      <template v-if="dialog === 'keys'">
         <h2 id="nb-dialog-title">Keyboard shortcuts</h2>
         <dl class="nb-keys">
           <div><dt><kbd>Shift</kbd> <kbd>Enter</kbd></dt><dd>Run the cell and go to the next one</dd></div>
@@ -2776,6 +2868,44 @@ const drafts = {
           <div><dt><kbd>D</kbd> <kbd>D</kbd></dt><dd>Delete the cell</dd></div>
           <div><dt><kbd>Z</kbd></dt><dd>Bring back the last deleted cell</dd></div>
         </dl>
+      </template>
+      <template v-else>
+        <h2 id="nb-dialog-title" class="nb-about-name"><nb-icon name="logo"></nb-icon> MyJS Notebook</h2>
+        <div class="nb-tabs">
+          <button type="button" :aria-pressed="about.tab === 'about'" @click="about.tab = 'about'">About</button>
+          <button type="button" :aria-pressed="about.tab === 'page'" @click="about.tab = 'page'">Add it to a page</button>
+        </div>
+        <template v-if="about.tab === 'about'">
+          <p>A JavaScript notebook that anyone can put on their own page with one script tag. The code in it runs in a closed-off frame, away from the page.</p>
+          <p class="nb-links">
+            <a href="https://westc.github.io/myjs-notebook/" target="_blank" rel="noopener">Website</a>
+            <a href="https://github.com/westc/myjs-notebook#readme" target="_blank" rel="noopener">Documentation</a>
+            <a href="https://github.com/westc/myjs-notebook" target="_blank" rel="noopener">GitHub</a>
+            <a href="https://github.com/westc/myjs-notebook/issues" target="_blank" rel="noopener">Report an issue</a>
+          </p>
+          <p class="nb-fine">Version {{ scriptVersion }} · MIT License © 2026-present Chris West</p>
+        </template>
+        <template v-else>
+          <p>{{ about.isPage ? 'Save this as an .html file, and it’s a page with only the notebook.' : 'Paste this into your page’s HTML, where the notebook should be.' }}</p>
+          <div class="nb-choices">
+            <div class="nb-tabs" role="group" aria-label="Which notebook">
+              <button v-if="about.gist" type="button" :aria-pressed="about.what === 'gist'" @click="about.what = 'gist'">From its Gist</button>
+              <button type="button" :aria-pressed="about.what === 'this'" @click="about.what = 'this'">This notebook</button>
+              <button type="button" :aria-pressed="about.what === 'empty'" @click="about.what = 'empty'">An empty one</button>
+            </div>
+            <div class="nb-tabs" role="group" aria-label="How much HTML">
+              <button type="button" :aria-pressed="!about.isPage" @click="about.isPage = false">Script tag</button>
+              <button type="button" :aria-pressed="about.isPage" @click="about.isPage = true">Whole page</button>
+            </div>
+          </div>
+          <pre class="nb-html" tabindex="0" aria-label="HTML">{{ embedHtml }}</pre>
+          <p class="nb-fine"><template v-if="about.what === 'gist'">It opens the Gist, so what’s saved there later shows up too.<template v-if="isChanged"> Your unsaved changes aren’t in it.</template></template><template v-else-if="about.what === 'this'">The notebook is inside the tag, as it is now. It’s Markdown, so you can change it there.</template><template v-else>Your visitors start with nothing in it.</template> <a href="https://github.com/westc/myjs-notebook#attributes" target="_blank" rel="noopener">What else the tag can do</a></p>
+          <div class="nb-choices">
+            <button type="button" class="btn btn-small" @click="copy(embedHtml, 'Copied')"><nb-icon name="copy"></nb-icon> Copy</button>
+            <button v-if="about.isPage" type="button" class="btn btn-small btn-ghost" @click="downloadText(embedHtml, 'text/html', 'html')">Download</button>
+          </div>
+        </template>
+      </template>
     </div>
   </dialog>
 */
@@ -2866,29 +2996,66 @@ const _hoisted_40 = ["disabled", "onClick"];
 const _hoisted_41 = ["onClick"];
 const _hoisted_42 = ["onClick"];
 const _hoisted_43 = ["onClick"];
-const _hoisted_44 = ["onKeydown"];
+const _hoisted_44 = { class: "nb-foot" };
 const _hoisted_45 = ["onClick"];
-const _hoisted_46 = ["onClick"];
-const _hoisted_47 = ["disabled", "onClick"];
+const _hoisted_46 = ["onKeydown"];
+const _hoisted_47 = ["onClick"];
 const _hoisted_48 = ["onClick"];
-const _hoisted_49 = ["onClick"];
-const _hoisted_50 = ["href", "target", "onClick"];
+const _hoisted_49 = ["disabled", "onClick"];
+const _hoisted_50 = ["onClick"];
 const _hoisted_51 = ["onClick"];
-const _hoisted_52 = ["onClick"];
+const _hoisted_52 = ["href", "target", "onClick"];
 const _hoisted_53 = ["onClick"];
 const _hoisted_54 = ["onClick"];
-const _hoisted_55 = {
+const _hoisted_55 = ["onClick"];
+const _hoisted_56 = ["onClick"];
+const _hoisted_57 = ["onClick"];
+const _hoisted_58 = ["onClick"];
+const _hoisted_59 = {
   key: 4,
   ref: "toast",
   popover: "manual",
   class: "nb-toast",
   role: "status"
 };
-const _hoisted_56 = ["onClick"];
-const _hoisted_57 = ["onClose", "onClick"];
-const _hoisted_58 = { class: "nb-dialog-body" };
-const _hoisted_59 = ["onClick"];
-const _hoisted_60 = { class: "nb-keys" };
+const _hoisted_60 = ["onClick"];
+const _hoisted_61 = ["onClose", "onClick"];
+const _hoisted_62 = { class: "nb-dialog-body" };
+const _hoisted_63 = ["onClick"];
+const _hoisted_64 = { class: "nb-keys" };
+const _hoisted_65 = {
+  id: "nb-dialog-title",
+  class: "nb-about-name"
+};
+const _hoisted_66 = { class: "nb-tabs" };
+const _hoisted_67 = ["aria-pressed", "onClick"];
+const _hoisted_68 = ["aria-pressed", "onClick"];
+const _hoisted_69 = { class: "nb-fine" };
+const _hoisted_70 = { class: "nb-choices" };
+const _hoisted_71 = {
+  class: "nb-tabs",
+  role: "group",
+  "aria-label": "Which notebook"
+};
+const _hoisted_72 = ["aria-pressed", "onClick"];
+const _hoisted_73 = ["aria-pressed", "onClick"];
+const _hoisted_74 = ["aria-pressed", "onClick"];
+const _hoisted_75 = {
+  class: "nb-tabs",
+  role: "group",
+  "aria-label": "How much HTML"
+};
+const _hoisted_76 = ["aria-pressed", "onClick"];
+const _hoisted_77 = ["aria-pressed", "onClick"];
+const _hoisted_78 = {
+  class: "nb-html",
+  tabindex: "0",
+  "aria-label": "HTML"
+};
+const _hoisted_79 = { class: "nb-fine" };
+const _hoisted_80 = { class: "nb-choices" };
+const _hoisted_81 = ["onClick"];
+const _hoisted_82 = ["onClick"];
 
 return function render(_ctx, _cache) {
   const _component_nb_icon = _resolveComponent("nb-icon");
@@ -3224,6 +3391,17 @@ return function render(_ctx, _cache) {
                   ], 42 /* CLASS, PROPS, NEED_HYDRATION */, _hoisted_23))
                 }), 128 /* KEYED_FRAGMENT */))
               ], 512 /* NEED_PATCH */)
+            ]),
+            _createElementVNode("div", _hoisted_44, [
+              _createElementVNode("button", {
+                type: "button",
+                class: "nb-brand",
+                title: "About MyJS Notebook",
+                onClick: $event => (_ctx.openAbout('about'))
+              }, [
+                _createVNode(_component_nb_icon, { name: "logo" }),
+                _cache[10] || (_cache[10] = _createTextVNode(" MyJS Notebook", -1 /* CACHED */))
+              ], 8 /* PROPS */, _hoisted_45)
             ])
           ])),
     (_ctx.menu)
@@ -3242,32 +3420,32 @@ return function render(_ctx, _cache) {
                   type: "button",
                   role: "menuitem",
                   onClick: $event => (_ctx.choose(() => _ctx.restart()))
-                }, "Restart (forget the variables)", 8 /* PROPS */, _hoisted_45),
+                }, "Restart (forget the variables)", 8 /* PROPS */, _hoisted_47),
                 _createElementVNode("button", {
                   type: "button",
                   role: "menuitem",
                   onClick: $event => (_ctx.choose(() => _ctx.restart(true)))
-                }, "Restart and run all", 8 /* PROPS */, _hoisted_46),
+                }, "Restart and run all", 8 /* PROPS */, _hoisted_48),
                 _createElementVNode("button", {
                   type: "button",
                   role: "menuitem",
                   disabled: !_ctx.hasResults,
                   onClick: $event => (_ctx.choose(() => _ctx.clearResults(_ctx.cells)))
-                }, "Clear all results", 8 /* PROPS */, _hoisted_47),
-                _cache[11] || (_cache[11] = _createElementVNode("hr", null, null, -1 /* CACHED */)),
+                }, "Clear all results", 8 /* PROPS */, _hoisted_49),
+                _cache[12] || (_cache[12] = _createElementVNode("hr", null, null, -1 /* CACHED */)),
                 _createElementVNode("button", {
                   type: "button",
                   role: "menuitem",
                   onClick: _ctx.download
-                }, "Download as Markdown", 8 /* PROPS */, _hoisted_48),
+                }, "Download as Markdown", 8 /* PROPS */, _hoisted_50),
                 _createElementVNode("button", {
                   type: "button",
                   role: "menuitem",
                   onClick: $event => (_ctx.openDialog('keys'))
-                }, "Keyboard shortcuts", 8 /* PROPS */, _hoisted_49),
+                }, "Keyboard shortcuts", 8 /* PROPS */, _hoisted_51),
                 (_ctx.menuItems.length)
                   ? (_openBlock(), _createElementBlock(_Fragment, { key: 0 }, [
-                      _cache[10] || (_cache[10] = _createElementVNode("hr", null, null, -1 /* CACHED */)),
+                      _cache[11] || (_cache[11] = _createElementVNode("hr", null, null, -1 /* CACHED */)),
                       (_openBlock(true), _createElementBlock(_Fragment, null, _renderList(_ctx.menuItems, (item) => {
                         return (_openBlock(), _createElementBlock(_Fragment, {
                           key: item.label
@@ -3280,32 +3458,43 @@ return function render(_ctx, _cache) {
                                 target: item.isNewTab ? '_blank' : null,
                                 rel: "noopener",
                                 onClick: $event => (_ctx.menu = null)
-                              }, _toDisplayString(item.label), 9 /* TEXT, PROPS */, _hoisted_50))
+                              }, _toDisplayString(item.label), 9 /* TEXT, PROPS */, _hoisted_52))
                             : (_openBlock(), _createElementBlock("button", {
                                 key: 1,
                                 type: "button",
                                 role: "menuitem",
                                 class: _normalizeClass(item.isDanger ? 'is-danger' : ''),
                                 onClick: $event => (_ctx.act(item))
-                              }, _toDisplayString(item.label), 11 /* TEXT, CLASS, PROPS */, _hoisted_51))
+                              }, _toDisplayString(item.label), 11 /* TEXT, CLASS, PROPS */, _hoisted_53))
                         ], 64 /* STABLE_FRAGMENT */))
                       }), 128 /* KEYED_FRAGMENT */))
                     ], 64 /* STABLE_FRAGMENT */))
-                  : _createCommentVNode("v-if", true)
+                  : _createCommentVNode("v-if", true),
+                _cache[13] || (_cache[13] = _createElementVNode("hr", null, null, -1 /* CACHED */)),
+                _createElementVNode("button", {
+                  type: "button",
+                  role: "menuitem",
+                  onClick: $event => (_ctx.openAbout('page'))
+                }, "Add it to a page", 8 /* PROPS */, _hoisted_54),
+                _createElementVNode("button", {
+                  type: "button",
+                  role: "menuitem",
+                  onClick: $event => (_ctx.openAbout('about'))
+                }, "About MyJS Notebook", 8 /* PROPS */, _hoisted_55)
               ], 64 /* STABLE_FRAGMENT */))
             : (_openBlock(), _createElementBlock(_Fragment, { key: 1 }, [
                 _createElementVNode("button", {
                   type: "button",
                   role: "menuitem",
                   onClick: _ctx.copyValue
-                }, _toDisplayString(_ctx.menu.details.value.isPrimitive || !_ctx.menu.details.cell.isLive ? 'Copy' : 'Copy as JSON'), 9 /* TEXT, PROPS */, _hoisted_52),
+                }, _toDisplayString(_ctx.menu.details.value.isPrimitive || !_ctx.menu.details.cell.isLive ? 'Copy' : 'Copy as JSON'), 9 /* TEXT, PROPS */, _hoisted_56),
                 (_ctx.menu.details.keys?.length)
                   ? (_openBlock(), _createElementBlock("button", {
                       key: 0,
                       type: "button",
                       role: "menuitem",
                       onClick: _ctx.copyKeys
-                    }, "Copy the path to it", 8 /* PROPS */, _hoisted_53))
+                    }, "Copy the path to it", 8 /* PROPS */, _hoisted_57))
                   : _createCommentVNode("v-if", true),
                 (_ctx.menu.details.cell.isLive)
                   ? (_openBlock(), _createElementBlock("button", {
@@ -3313,20 +3502,20 @@ return function render(_ctx, _cache) {
                       type: "button",
                       role: "menuitem",
                       onClick: _ctx.keepValue
-                    }, "Keep in a variable", 8 /* PROPS */, _hoisted_54))
+                    }, "Keep in a variable", 8 /* PROPS */, _hoisted_58))
                   : _createCommentVNode("v-if", true)
               ], 64 /* STABLE_FRAGMENT */))
-        ], 44 /* STYLE, PROPS, NEED_HYDRATION */, _hoisted_44))
+        ], 44 /* STYLE, PROPS, NEED_HYDRATION */, _hoisted_46))
       : _createCommentVNode("v-if", true),
     (_ctx.toast)
-      ? (_openBlock(), _createElementBlock("div", _hoisted_55, [
+      ? (_openBlock(), _createElementBlock("div", _hoisted_59, [
           _createTextVNode(_toDisplayString(_ctx.toast.text) + " ", 1 /* TEXT */),
           (_ctx.toast.action)
             ? (_openBlock(), _createElementBlock("button", {
                 key: 0,
                 type: "button",
                 onClick: $event => (_ctx.toast.action.act())
-              }, _toDisplayString(_ctx.toast.action.label), 9 /* TEXT, PROPS */, _hoisted_56))
+              }, _toDisplayString(_ctx.toast.action.label), 9 /* TEXT, PROPS */, _hoisted_60))
             : _createCommentVNode("v-if", true)
         ], 512 /* NEED_PATCH */))
       : _createCommentVNode("v-if", true),
@@ -3334,12 +3523,12 @@ return function render(_ctx, _cache) {
       ? (_openBlock(), _createElementBlock("dialog", {
           key: 5,
           ref: "dialog",
-          class: "nb-dialog",
+          class: _normalizeClass(['nb-dialog', _ctx.dialog === 'about' && _ctx.about.tab === 'page' ? 'is-wide' : '']),
           "aria-labelledby": "nb-dialog-title",
           onClose: _ctx.onDialogClosed,
           onClick: _withModifiers(_ctx.closeDialog, ["self"])
         }, [
-          _createElementVNode("div", _hoisted_58, [
+          _createElementVNode("div", _hoisted_62, [
             _createElementVNode("button", {
               type: "button",
               class: "nb-dialog-close",
@@ -3347,37 +3536,143 @@ return function render(_ctx, _cache) {
               onClick: _ctx.closeDialog
             }, [
               _createVNode(_component_nb_icon, { name: "close" })
-            ], 8 /* PROPS */, _hoisted_59),
-            _cache[20] || (_cache[20] = _createElementVNode("h2", { id: "nb-dialog-title" }, "Keyboard shortcuts", -1 /* CACHED */)),
-            _createElementVNode("dl", _hoisted_60, [
-              _cache[18] || (_cache[18] = _createElementVNode("div", null, [
-                _createElementVNode("dt", null, [
-                  _createElementVNode("kbd", null, "Shift"),
-                  _createTextVNode(),
-                  _createElementVNode("kbd", null, "Enter")
-                ]),
-                _createElementVNode("dd", null, "Run the cell and go to the next one")
-              ], -1 /* CACHED */)),
-              _createElementVNode("div", null, [
-                _createElementVNode("dt", null, [
-                  _createElementVNode("kbd", null, _toDisplayString(_ctx.mod), 1 /* TEXT */),
-                  _cache[12] || (_cache[12] = _createTextVNode()),
-                  _cache[13] || (_cache[13] = _createElementVNode("kbd", null, "Enter", -1 /* CACHED */))
-                ]),
-                _cache[14] || (_cache[14] = _createElementVNode("dd", null, "Run the cell and stay", -1 /* CACHED */))
-              ]),
-              _createElementVNode("div", null, [
-                _createElementVNode("dt", null, [
-                  _createElementVNode("kbd", null, _toDisplayString(_ctx.alt), 1 /* TEXT */),
-                  _cache[15] || (_cache[15] = _createTextVNode()),
-                  _cache[16] || (_cache[16] = _createElementVNode("kbd", null, "Enter", -1 /* CACHED */))
-                ]),
-                _cache[17] || (_cache[17] = _createElementVNode("dd", null, "Run the cell and add one below", -1 /* CACHED */))
-              ]),
-              _cache[19] || (_cache[19] = _createStaticVNode("<div><dt><kbd>Esc</kbd></dt><dd>Stop typing, to use the keys below</dd></div><div><dt><kbd>Enter</kbd></dt><dd>Type in the selected cell</dd></div><div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Go to another cell</dd></div><div><dt><kbd>A</kbd> <kbd>B</kbd></dt><dd>Add a cell above or below</dd></div><div><dt><kbd>M</kbd> <kbd>Y</kbd></dt><dd>Turn the cell into text or code</dd></div><div><dt><kbd>D</kbd> <kbd>D</kbd></dt><dd>Delete the cell</dd></div><div><dt><kbd>Z</kbd></dt><dd>Bring back the last deleted cell</dd></div>", 7))
-            ])
+            ], 8 /* PROPS */, _hoisted_63),
+            (_ctx.dialog === 'keys')
+              ? (_openBlock(), _createElementBlock(_Fragment, { key: 0 }, [
+                  _cache[22] || (_cache[22] = _createElementVNode("h2", { id: "nb-dialog-title" }, "Keyboard shortcuts", -1 /* CACHED */)),
+                  _createElementVNode("dl", _hoisted_64, [
+                    _cache[20] || (_cache[20] = _createElementVNode("div", null, [
+                      _createElementVNode("dt", null, [
+                        _createElementVNode("kbd", null, "Shift"),
+                        _createTextVNode(),
+                        _createElementVNode("kbd", null, "Enter")
+                      ]),
+                      _createElementVNode("dd", null, "Run the cell and go to the next one")
+                    ], -1 /* CACHED */)),
+                    _createElementVNode("div", null, [
+                      _createElementVNode("dt", null, [
+                        _createElementVNode("kbd", null, _toDisplayString(_ctx.mod), 1 /* TEXT */),
+                        _cache[14] || (_cache[14] = _createTextVNode()),
+                        _cache[15] || (_cache[15] = _createElementVNode("kbd", null, "Enter", -1 /* CACHED */))
+                      ]),
+                      _cache[16] || (_cache[16] = _createElementVNode("dd", null, "Run the cell and stay", -1 /* CACHED */))
+                    ]),
+                    _createElementVNode("div", null, [
+                      _createElementVNode("dt", null, [
+                        _createElementVNode("kbd", null, _toDisplayString(_ctx.alt), 1 /* TEXT */),
+                        _cache[17] || (_cache[17] = _createTextVNode()),
+                        _cache[18] || (_cache[18] = _createElementVNode("kbd", null, "Enter", -1 /* CACHED */))
+                      ]),
+                      _cache[19] || (_cache[19] = _createElementVNode("dd", null, "Run the cell and add one below", -1 /* CACHED */))
+                    ]),
+                    _cache[21] || (_cache[21] = _createStaticVNode("<div><dt><kbd>Esc</kbd></dt><dd>Stop typing, to use the keys below</dd></div><div><dt><kbd>Enter</kbd></dt><dd>Type in the selected cell</dd></div><div><dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Go to another cell</dd></div><div><dt><kbd>A</kbd> <kbd>B</kbd></dt><dd>Add a cell above or below</dd></div><div><dt><kbd>M</kbd> <kbd>Y</kbd></dt><dd>Turn the cell into text or code</dd></div><div><dt><kbd>D</kbd> <kbd>D</kbd></dt><dd>Delete the cell</dd></div><div><dt><kbd>Z</kbd></dt><dd>Bring back the last deleted cell</dd></div>", 7))
+                  ])
+                ], 64 /* STABLE_FRAGMENT */))
+              : (_openBlock(), _createElementBlock(_Fragment, { key: 1 }, [
+                  _createElementVNode("h2", _hoisted_65, [
+                    _createVNode(_component_nb_icon, { name: "logo" }),
+                    _cache[23] || (_cache[23] = _createTextVNode(" MyJS Notebook", -1 /* CACHED */))
+                  ]),
+                  _createElementVNode("div", _hoisted_66, [
+                    _createElementVNode("button", {
+                      type: "button",
+                      "aria-pressed": _ctx.about.tab === 'about',
+                      onClick: $event => (_ctx.about.tab = 'about')
+                    }, "About", 8 /* PROPS */, _hoisted_67),
+                    _createElementVNode("button", {
+                      type: "button",
+                      "aria-pressed": _ctx.about.tab === 'page',
+                      onClick: $event => (_ctx.about.tab = 'page')
+                    }, "Add it to a page", 8 /* PROPS */, _hoisted_68)
+                  ]),
+                  (_ctx.about.tab === 'about')
+                    ? (_openBlock(), _createElementBlock(_Fragment, { key: 0 }, [
+                        _cache[24] || (_cache[24] = _createStaticVNode("<p>A JavaScript notebook that anyone can put on their own page with one script tag. The code in it runs in a closed-off frame, away from the page.</p><p class=\"nb-links\"><a href=\"https://westc.github.io/myjs-notebook/\" target=\"_blank\" rel=\"noopener\">Website</a><a href=\"https://github.com/westc/myjs-notebook#readme\" target=\"_blank\" rel=\"noopener\">Documentation</a><a href=\"https://github.com/westc/myjs-notebook\" target=\"_blank\" rel=\"noopener\">GitHub</a><a href=\"https://github.com/westc/myjs-notebook/issues\" target=\"_blank\" rel=\"noopener\">Report an issue</a></p>", 2)),
+                        _createElementVNode("p", _hoisted_69, "Version " + _toDisplayString(_ctx.scriptVersion) + " · MIT License © 2026-present Chris West", 1 /* TEXT */)
+                      ], 64 /* STABLE_FRAGMENT */))
+                    : (_openBlock(), _createElementBlock(_Fragment, { key: 1 }, [
+                        _createElementVNode("p", null, _toDisplayString(_ctx.about.isPage ? 'Save this as an .html file, and it’s a page with only the notebook.' : 'Paste this into your page’s HTML, where the notebook should be.'), 1 /* TEXT */),
+                        _createElementVNode("div", _hoisted_70, [
+                          _createElementVNode("div", _hoisted_71, [
+                            (_ctx.about.gist)
+                              ? (_openBlock(), _createElementBlock("button", {
+                                  key: 0,
+                                  type: "button",
+                                  "aria-pressed": _ctx.about.what === 'gist',
+                                  onClick: $event => (_ctx.about.what = 'gist')
+                                }, "From its Gist", 8 /* PROPS */, _hoisted_72))
+                              : _createCommentVNode("v-if", true),
+                            _createElementVNode("button", {
+                              type: "button",
+                              "aria-pressed": _ctx.about.what === 'this',
+                              onClick: $event => (_ctx.about.what = 'this')
+                            }, "This notebook", 8 /* PROPS */, _hoisted_73),
+                            _createElementVNode("button", {
+                              type: "button",
+                              "aria-pressed": _ctx.about.what === 'empty',
+                              onClick: $event => (_ctx.about.what = 'empty')
+                            }, "An empty one", 8 /* PROPS */, _hoisted_74)
+                          ]),
+                          _createElementVNode("div", _hoisted_75, [
+                            _createElementVNode("button", {
+                              type: "button",
+                              "aria-pressed": !_ctx.about.isPage,
+                              onClick: $event => (_ctx.about.isPage = false)
+                            }, "Script tag", 8 /* PROPS */, _hoisted_76),
+                            _createElementVNode("button", {
+                              type: "button",
+                              "aria-pressed": _ctx.about.isPage,
+                              onClick: $event => (_ctx.about.isPage = true)
+                            }, "Whole page", 8 /* PROPS */, _hoisted_77)
+                          ])
+                        ]),
+                        _createElementVNode("pre", _hoisted_78, _toDisplayString(_ctx.embedHtml), 1 /* TEXT */),
+                        _createElementVNode("p", _hoisted_79, [
+                          (_ctx.about.what === 'gist')
+                            ? (_openBlock(), _createElementBlock(_Fragment, { key: 0 }, [
+                                _cache[25] || (_cache[25] = _createTextVNode("It opens the Gist, so what’s saved there later shows up too.", -1 /* CACHED */)),
+                                (_ctx.isChanged)
+                                  ? (_openBlock(), _createElementBlock(_Fragment, { key: 0 }, [
+                                      _createTextVNode(" Your unsaved changes aren’t in it.")
+                                    ], 64 /* STABLE_FRAGMENT */))
+                                  : _createCommentVNode("v-if", true)
+                              ], 64 /* STABLE_FRAGMENT */))
+                            : (_ctx.about.what === 'this')
+                              ? (_openBlock(), _createElementBlock(_Fragment, { key: 1 }, [
+                                  _createTextVNode("The notebook is inside the tag, as it is now. It’s Markdown, so you can change it there.")
+                                ], 64 /* STABLE_FRAGMENT */))
+                              : (_openBlock(), _createElementBlock(_Fragment, { key: 2 }, [
+                                  _createTextVNode("Your visitors start with nothing in it.")
+                                ], 64 /* STABLE_FRAGMENT */)),
+                          _cache[26] || (_cache[26] = _createTextVNode()),
+                          _cache[27] || (_cache[27] = _createElementVNode("a", {
+                            href: "https://github.com/westc/myjs-notebook#attributes",
+                            target: "_blank",
+                            rel: "noopener"
+                          }, "What else the tag can do", -1 /* CACHED */))
+                        ]),
+                        _createElementVNode("div", _hoisted_80, [
+                          _createElementVNode("button", {
+                            type: "button",
+                            class: "btn btn-small",
+                            onClick: $event => (_ctx.copy(_ctx.embedHtml, 'Copied'))
+                          }, [
+                            _createVNode(_component_nb_icon, { name: "copy" }),
+                            _cache[28] || (_cache[28] = _createTextVNode(" Copy", -1 /* CACHED */))
+                          ], 8 /* PROPS */, _hoisted_81),
+                          (_ctx.about.isPage)
+                            ? (_openBlock(), _createElementBlock("button", {
+                                key: 0,
+                                type: "button",
+                                class: "btn btn-small btn-ghost",
+                                onClick: $event => (_ctx.downloadText(_ctx.embedHtml, 'text/html', 'html'))
+                              }, "Download", 8 /* PROPS */, _hoisted_82))
+                            : _createCommentVNode("v-if", true)
+                        ])
+                      ], 64 /* STABLE_FRAGMENT */))
+                ], 64 /* STABLE_FRAGMENT */))
           ])
-        ], 40 /* PROPS, NEED_HYDRATION */, _hoisted_57))
+        ], 42 /* CLASS, PROPS, NEED_HYDRATION */, _hoisted_61))
       : _createCommentVNode("v-if", true)
   ], 64 /* STABLE_FRAGMENT */))
 }
@@ -4807,7 +5102,8 @@ function makeApp(Vue, root, options, notebook) {
       note: options.note,
 
       // What's open over it
-      dialog: null,
+      dialog: null, // or keys, or about
+      about: { tab: 'about', gist: null, what: 'this', isPage: false }, // tab can also be page
       menu: null,
       toast: null,
       removed: null,
@@ -4837,6 +5133,21 @@ function makeApp(Vue, root, options, notebook) {
           return this.canSave ? 'Not saved yet' : this.draftKey ? 'Kept in this browser' : '';
         }
         return this.hasSaved ? 'Saved' : '';
+      },
+      /** @returns {string} */
+      scriptVersion: () => notebook.constructor.version,
+      /**
+       * The HTML that "Add it to a page" shows.
+       *
+       * @returns {string}
+       */
+      embedHtml() {
+        const { what, gist, isPage } = this.about;
+        return toHtml({
+          version: this.scriptVersion,
+          isPage,
+          ...(what === 'gist' ? { gist, title: isPage ? this.title.trim() : '' } : what === 'this' ? { title: this.title.trim(), cells: this.cells } : {}),
+        });
       },
       mod: () => (isMac ? '⌘' : 'Ctrl'),
       alt: () => (isMac ? '⌥' : 'Alt'),
@@ -5641,10 +5952,19 @@ function makeApp(Vue, root, options, notebook) {
        */
       download() {
         this.menu = null;
-        const url = URL.createObjectURL(new Blob([this.markdown()], { type: 'text/markdown' }));
+        this.downloadText(this.markdown(), 'text/markdown', 'md');
+      },
+      /**
+       * @param {string} text
+       * @param {string} type
+       * @param {string} extension  Of the file, which is named after the notebook
+       * @returns {void}
+       */
+      downloadText(text, type, extension) {
+        const url = URL.createObjectURL(new Blob([text], { type }));
         const link = document.createElement('a');
         link.href = url;
-        link.download = filenameFor(this.title, 'md');
+        link.download = filenameFor(this.title, extension);
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       },
@@ -5670,6 +5990,17 @@ function makeApp(Vue, root, options, notebook) {
         this.menu = null;
         this.dialog = name;
         this.$nextTick(() => this.$refs.dialog?.showModal());
+      },
+      /**
+       * Opens what's about MyJS Notebook, or how to put this notebook on a page.
+       *
+       * @param {'about'|'page'} tab
+       * @returns {void}
+       */
+      openAbout(tab) {
+        const gist = notebook.gist?.id ?? null;
+        this.about = { tab, gist, what: gist && !this.isChanged ? 'gist' : 'this', isPage: false };
+        this.openDialog('about');
       },
       /** @returns {void} */
       closeDialog() {
@@ -6842,6 +7173,126 @@ button.nb-status {
   font-size: 20px;
   line-height: 1.3;
   overflow-wrap: anywhere;
+}
+
+.nb-dialog.is-wide {
+  width: min(720px, 100% - 32px);
+}
+
+.nb-dialog p {
+  margin: 0 0 12.8px;
+}
+
+.nb-dialog a {
+  color: var(--accent-text);
+}
+
+.nb-dialog .nb-about-name {
+  display: flex;
+  align-items: center;
+  gap: 9.6px;
+}
+
+.nb-about-name .nb-icon {
+  width: 28px;
+  height: 28px;
+}
+
+.nb-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3.2px;
+  max-width: 100%;
+  margin-bottom: 12.8px;
+  padding: 3.2px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-sunken);
+}
+
+.nb-tabs button {
+  padding: 4.8px 12.8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  font: 14.4px/1.5 var(--font);
+  cursor: pointer;
+}
+
+.nb-tabs button:hover {
+  color: var(--text);
+}
+
+.nb-tabs [aria-pressed=true] {
+  background: var(--bg-raised);
+  color: var(--text);
+  box-shadow: 0 1px 3px var(--shadow);
+}
+
+.nb-tabs button:focus-visible,
+.nb-brand:focus-visible,
+.nb-html:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.nb-choices {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 9.6px;
+}
+
+.nb-html {
+  max-height: 40vh;
+  margin: 0 0 9.6px;
+  padding: 11.2px 14.4px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-sunken);
+  color: var(--text);
+  font: 12.8px/1.6 var(--mono);
+  white-space: pre;
+  tab-size: 2;
+}
+
+.nb-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4.8px 19.2px;
+}
+
+.nb-dialog .nb-fine {
+  font-size: 13.6px;
+}
+
+.nb-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 12.8px 9.6px;
+}
+
+.nb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.2px 6.4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: 12.8px var(--font);
+  cursor: pointer;
+}
+
+.nb-brand:hover {
+  color: var(--text);
+}
+
+.nb-brand .nb-icon {
+  width: 16px;
+  height: 16px;
 }
 
 .nb-keys {

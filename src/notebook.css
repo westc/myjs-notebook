@@ -935,6 +935,126 @@ button.nb-status {
   overflow-wrap: anywhere;
 }
 
+.nb-dialog.is-wide {
+  width: min(720px, 100% - 32px);
+}
+
+.nb-dialog p {
+  margin: 0 0 12.8px;
+}
+
+.nb-dialog a {
+  color: var(--accent-text);
+}
+
+.nb-dialog .nb-about-name {
+  display: flex;
+  align-items: center;
+  gap: 9.6px;
+}
+
+.nb-about-name .nb-icon {
+  width: 28px;
+  height: 28px;
+}
+
+.nb-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3.2px;
+  max-width: 100%;
+  margin-bottom: 12.8px;
+  padding: 3.2px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-sunken);
+}
+
+.nb-tabs button {
+  padding: 4.8px 12.8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  font: 14.4px/1.5 var(--font);
+  cursor: pointer;
+}
+
+.nb-tabs button:hover {
+  color: var(--text);
+}
+
+.nb-tabs [aria-pressed=true] {
+  background: var(--bg-raised);
+  color: var(--text);
+  box-shadow: 0 1px 3px var(--shadow);
+}
+
+.nb-tabs button:focus-visible,
+.nb-brand:focus-visible,
+.nb-html:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.nb-choices {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 9.6px;
+}
+
+.nb-html {
+  max-height: 40vh;
+  margin: 0 0 9.6px;
+  padding: 11.2px 14.4px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-sunken);
+  color: var(--text);
+  font: 12.8px/1.6 var(--mono);
+  white-space: pre;
+  tab-size: 2;
+}
+
+.nb-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4.8px 19.2px;
+}
+
+.nb-dialog .nb-fine {
+  font-size: 13.6px;
+}
+
+.nb-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 12.8px 9.6px;
+}
+
+.nb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3.2px 6.4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: 12.8px var(--font);
+  cursor: pointer;
+}
+
+.nb-brand:hover {
+  color: var(--text);
+}
+
+.nb-brand .nb-icon {
+  width: 16px;
+  height: 16px;
+}
+
 .nb-keys {
   display: grid;
   gap: 7.2px;

@@ -10,7 +10,7 @@ if (!['chrome', 'webkit'].includes(browser)) {
   console.error('The browser can be chrome or webkit.');
   process.exit(1);
 }
-const failed = ['units.mjs', 'cells.mjs', 'page.mjs', 'pages.mjs'].filter(file => {
+const failed = ['units.mjs', 'cells.mjs', 'page.mjs', 'about.mjs', 'pages.mjs'].filter(file => {
   console.log(`\n== ${file}`);
   return spawnSync(process.execPath, [fileURLToPath(new URL(file, import.meta.url)), browser], {
     cwd: fileURLToPath(new URL('..', import.meta.url)),
